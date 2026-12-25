@@ -22,6 +22,18 @@ test('oxlint', async () => {
   expect(out).toContain('no-useless-return');
 });
 
+test('oxlint。README の書き方で、要らなくなった無効化コメントを止める', async () => {
+  const readme = await Bun.file(new URL('../packages/dev-tools/README.md', import.meta.url)).text();
+  const config = /^### oxlint .+?```json\n(?<json>.+?)```/msu.exec(readme)?.groups?.['json'] ?? '';
+  await write('.oxlintrc.json', config);
+  await write(
+    'unused/a.ts',
+    '// oxlint-disable-next-line no-debugger -- 理由\nexport const a = 1;\n',
+  );
+  const { out } = await run('bun', 'lint', '--no-script', 'unused');
+  expect(out).toContain('Unused oxlint-disable directive');
+});
+
 describe('oxlint。ループの文は、理由を書いたときだけ通す', () => {
   const LOOP = 'eslint(no-restricted-syntax)';
   const REASON = 'bun(no-restricted-text)';
