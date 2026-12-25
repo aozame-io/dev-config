@@ -16,11 +16,13 @@ Each file below holds what is particular to your repository, and takes the rest 
 
 ### oxlint (`bun lint`)
 
-`.oxlintrc.json`. `ignorePatterns` are not inherited, so write them here.
+`.oxlintrc.json`. `ignorePatterns` and `reportUnusedDisableDirectives` are not inherited, so write them here. The
+second one reports `oxlint-disable` comments that no longer disable anything; without it they stay, and nothing says so.
 
 ```json
 {
   "extends": ["./node_modules/@aozame/dev-tools/oxlint.json"],
+  "options": { "reportUnusedDisableDirectives": "error" },
   "ignorePatterns": ["dist"]
 }
 ```
