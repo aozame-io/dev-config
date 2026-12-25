@@ -1,0 +1,134 @@
+# 開発の入口はすべて `mise run <タスク>`（一覧は `mise tasks`）。package.json に scripts は無い。
+# クローン直後は `mise install` の 1 回で、ツールと依存関係と git フックまで揃う。形も版も soroe に合わせてある。
+
+min_version = "2026.12.13"
+
+[settings]
+# [hooks] が experimental 扱いなので、このリポジトリ限定で有効にする
+experimental = true
+
+[tools]
+# **版は必ず明示で書く。`latest` を置かない。** 可動の指定は「いつ mise install したか」で
+# 中身が変わり、手元と CI で違うものが動いていても気づけない。
+# bun は package.json の `packageManager` と必ず同じ版にする。
+bun = "1.5.0"
+# npm への公開と、設定ファイルを Node で読む道具（syncpack・markdownlint）のため
+node = "26.15.1"
+# コミットに鍵が混ざるのを止める（secrets* タスク）
+gitleaks = "8.30.1"
+# 依存の既知の脆弱性を調べる（audit タスク）
+osv-scanner = "2.8.0"
+# TOML の整形と検査（mise.toml・bunfig.toml など。Bun の fmt/lint は TOML を読まない）
+tombi = "1.12.1"
+# シェルの検査と整形。スクリプトは Bun の TypeScript で書くので（CLAUDE.md）、残るのは bun より先に動く
+# .claude/hooks/session-start.sh と、lefthook の rc（packages/dev-config/hook-env.sh）だけ。字下げなどは .editorconfig に従う
+shellcheck = "0.12.0"
+shfmt = "3.15.0"
+# GitHub Actions のワークフローの危ない書き方を見つける（lint:actions タスク）
+"github:zizmorcore/zizmor" = "1.33.1"
+# ワークフローの書き間違い（キー・式・ジョブやステップの参照・action の入力）と、run: のシェルを見る（lint:actions タスク）。
+# actionlint の後継（mise の registry が actionlint の代わりに勧めているもの）
+arbitre = "3.1.0"
+
+[hooks]
+# CI では --frozen-lockfile を足す（素の bun install は、食い違った bun.lock を黙って書き換える）
+postinstall = "bun install{% if env.CI is defined %} --frozen-lockfile{% endif %} && bunx --bun lefthook install"
+
+[tasks.setup]
+description = "ツールと依存関係をインストールする（各タスクから自動で呼ばれる）"
+run = "mise install"
+sources = ["package.json", "bun.lock", "mise.toml"]
+outputs = ["node_modules/.bin/knip"]
+
+[tasks.fmt]
+description = "整形し、lint で直せるものを直す"
+depends = ["setup"]
+run = [
+  "bun fmt --no-script .",
+  "bun lint --no-script --type-aware --fix",
+  "tombi format",
+  "shfmt --write $(git ls-files '*.sh')",
+]
+
+[tasks."fmt:check"]
+description = "整形が当たっているか確かめる"
+depends = ["setup"]
+run = [
+  "bun fmt --no-script --check .",
+  "tombi format --check",
+  "shfmt --diff $(git ls-files '*.sh')",
+]
+
+[tasks.lint]
+description = "bun lint（型情報つき）。警告も 1 件で落とす"
+depends = ["setup"]
+run = "bun lint --no-script --type-aware --max-warnings=0"
+
+[tasks."lint:staged"]
+description = "コミットしようとしているファイルだけ lint する（pre-commit）"
+depends = ["setup"]
+run = "bun lint --no-script --type-aware --max-warnings=0 --staged"
+
+[tasks."lint:md"]
+description = "Markdown の検査"
+depends = ["setup"]
+run = "bunx --bun markdownlint-cli2"
+
+[tasks."lint:files"]
+description = "TOML とシェルの検査"
+depends = ["setup"]
+run = ["tombi lint", "shellcheck $(git ls-files '*.sh')"]
+
+[tasks."lint:deps"]
+description = "依存の版がすべて直指定か、bun.lock に同じパッケージの版が重なっていないか"
+depends = ["setup"]
+run = ["bunx syncpack lint", "bun dedupe --check"]
+
+[tasks."lint:unused"]
+description = "未使用のファイル・export・依存が無いか"
+depends = ["setup"]
+run = "bunx --bun knip --treat-config-hints-as-errors"
+
+[tasks."lint:actions"]
+description = "GitHub Actions のワークフローの書き間違いと危ない書き方"
+run = ["arbitre", "zizmor --offline --min-severity=low .github/workflows .github/dependabot.yml"]
+
+[tasks.typecheck]
+description = "型チェック"
+depends = ["setup"]
+run = "bun check --no-script -p ."
+
+[tasks.test]
+description = "npm に出す形に固めて別のプロジェクトに置き、道具が本当に設定を読むか試す"
+depends = ["setup"]
+run = "bun test tests"
+
+[tasks.audit]
+description = "依存に既知の脆弱性が無いか（ネットワークが要る）"
+run = "osv-scanner scan source --config osv-scanner.toml -L bun.lock"
+
+[tasks."secrets:staged"]
+description = "コミットしようとしている差分に鍵が無いか（pre-commit）"
+run = "gitleaks git --staged -v --redact --no-banner --config .gitleaks.toml"
+
+[tasks.secrets]
+description = "履歴の全部に鍵が無いか"
+run = "gitleaks git -v --redact --no-banner --config .gitleaks.toml"
+
+[tasks.check]
+description = "CI と同じ検査（audit を除く）"
+depends = [
+  "fmt:check",
+  "lint",
+  "lint:md",
+  "lint:files",
+  "lint:deps",
+  "lint:unused",
+  "lint:actions",
+  "typecheck",
+  "test",
+]
+
+[tasks."check:push"]
+description = "push 前の関門（pre-push）"
+depends = ["check"]

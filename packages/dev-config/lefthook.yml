@@ -1,0 +1,25 @@
+# Git フック（lefthook）の、どのリポジトリでも同じところ。使う側は lefthook.yml の extends に、このファイルの場所を書く。
+# 中身は mise のタスクを呼ぶだけなので、使う側の mise.toml に secrets:staged・lint:staged・check:push が要る。
+
+# 各ジョブの前に読む sh。GUI のクライアントからでも mise が見つかるよう PATH を足し、無ければ止める
+rc: node_modules/@aozame/dev-config/hook-env.sh
+
+# 出力は結果と失敗したジョブだけにする（成功したジョブのログは出さない）
+output:
+  - summary
+  - failure
+
+pre-commit:
+  # 鍵の検査と lint は互いに関係ないので並べて回す（数秒）
+  parallel: true
+  jobs:
+    - name: secrets
+      run: mise run secrets:staged
+    - name: lint
+      run: mise run lint:staged
+
+pre-push:
+  jobs:
+    # push 前の関門。数秒で終わる検査だけ（中身は mise.toml の check:push）
+    - name: check
+      run: mise run check:push

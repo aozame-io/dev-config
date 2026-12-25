@@ -1,0 +1,2 @@
+[extend]
+path = "node_modules/@aozame/dev-config/gitleaks.toml"

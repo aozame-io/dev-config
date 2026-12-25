@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  // 型の検査の決まり。使う側は tsconfig.json の extends に書き、include・exclude・paths は自分で書く（README.md）
+  "compilerOptions": {
+    "target": "ES2026",
+    "lib": ["ES2026", "DOM", "DOM.Iterable"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "jsx": "react-jsx",
+
+    "strict": true,
+    // 配列・Record の添字アクセスは undefined かもしれない（取りこぼしを型で見る）
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "allowUnreachableCode": false,
+    "allowUnusedLabels": false,
+    // `x?: T` に undefined を明示で入れるのを禁止（「無い」と「undefined」を区別する）
+    "exactOptionalPropertyTypes": true,
+    "noErrorTruncation": true,
+    // 決まった名前のキーは `obj.key`、名前の決まっていないキーは `obj['key']`（lint の dot-notation と対）
+    "noPropertyAccessFromIndexSignature": true,
+
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+
+    "noEmit": true,
+    "types": ["bun"],
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    // JS のファイル（設定や、Node が直に読むもの）も、型は同じ厳しさで見る
+    "allowJs": true,
+    "checkJs": true,
+    "forceConsistentCasingInFileNames": true,
+    "useDefineForClassFields": true
+  }
+}

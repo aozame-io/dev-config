@@ -1,0 +1,945 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oxc-project/oxc/main/npm/oxlint/configuration_schema.json",
+  // aozame-io のリポジトリで共通の lint の決まり。使う側は .oxlintrc.json の extends にこのファイルの場所を書く（README.md）。
+  // 実行するのは Bun 1.5 組み込みの `bun lint`（oxlint 互換の設定を読む）。`mise run lint` で回す。
+  //
+  // ルールを追加するときは **必ず 1 行の解説コメントを付ける**（何を禁止し、何を防ぐのか）。
+  // 外すときも理由を書く。
+  "plugins": [
+    "typescript",
+    "unicorn",
+    "oxc",
+    "import",
+    "promise",
+    "node",
+    // React と hono/jsx の部品・例を書くので、React の規則と JSX のアクセシビリティを見る
+    "react",
+    "jsx-a11y"
+  ],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "warn"
+  },
+  "options": {
+    // 型情報ルールを有効にする。**これを消すと no-floating-promises などが黙って無効になる**。
+    "typeAware": true,
+    // 効いていない `oxlint-disable` コメントを検出する（ルールを直したあとの消し忘れを溜めない）。
+    "reportUnusedDisableDirectives": "error"
+  },
+  "env": {
+    "browser": true,
+    "es2026": true
+  },
+  "rules": {
+    // CSS の副作用 import は代入できない。
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
+    // console.error / console.warn は Worker のログ（Workers Logs）と画面の失敗の記録に使う。
+    // それ以外（console.log の消し忘れ）は警告にし、--max-warnings=0 で CI では落とす。
+    "no-console": ["warn", { "allow": ["error", "warn"] }],
+    // erasableSyntaxOnly で enum 自体が書けないが、const enum は別経路で入り込むので明示的に塞ぐ。
+    "oxc/no-const-enum": "error",
+    // 紛れ込んだ全角空白などを禁止する。**コメントの中だけは許す**——
+    // 日本語の説明で全角空白そのものを例に書くことがあるため。
+    "no-irregular-whitespace": ["error", { "skipComments": true }],
+
+    // ---- 土台の記法（変数・等価比較） ----
+    // 等価比較は `===` / `!==` に統一する。**`== null` も禁止**。
+    // null と undefined の両方を弾きたいときは、型で片方に寄せるか `x === null || x === undefined` と書く。
+    "eqeqeq": ["error", "always"],
+    "typescript/strict-boolean-expressions": "error",
+    // JSX の `{n && <X />}` は n が 0 や '' のとき画面に出てしまう。`{n ? <X /> : null}` と書く
+    "react/jsx-no-leaked-render": "error",
+    // 変数宣言は const / let に統一（var 禁止）
+    "no-var": "error",
+    // 再代入されない変数は const を強制（意図しない再代入を防ぎ、不変性を明示する）
+    "prefer-const": "error",
+    // `const x = obj.x` のようなプロパティ取り出しは分割代入に統一する（配列の `arr[0]` は読みにくくなるため対象外）
+    "prefer-destructuring": ["error", { "object": true, "array": false }],
+
+    // ---- 冗長・無意味な記述の排除 ----
+    // 末尾の無意味な `return;` を禁止（暗黙の return と重複する記述を排除する）
+    "no-useless-return": "error",
+    // `import { a as a }` / `{ a: a }` のような同名へのリネームを禁止（無意味な記述を排除する）
+    "no-useless-rename": "error",
+    // `fn.call(undefined, x)` / `fn.apply(...)` の不要な call/apply を禁止（直接呼び出しに統一する）
+    "no-useless-call": "error",
+    // 束縛が不要な `.bind()` を禁止（無意味な this 束縛を排除する）
+    "no-extra-bind": "error",
+    // 代入を return / 条件式に混ぜるのを禁止（`return x = y` の意図不明瞭・取り違えを防ぐ）
+    "no-return-assign": "error",
+    // `new Array()` / `Array(...)` を禁止し配列リテラル `[]` に統一（引数1個時の挙動差の罠を避ける）
+    "no-array-constructor": "error",
+    // 不要なスプレッド（`[...arr]` の単純コピー乱用や `{...obj}` の無意味な展開）を禁止する
+    "unicorn/no-useless-spread": "error",
+    // `substr` / `substring` を `slice` に統一（引数仕様の異なる紛らわしい API を排除する）
+    "unicorn/prefer-string-slice": "error",
+    // 前方一致・後方一致は `startsWith` / `endsWith` に統一（正規表現や indexOf での判定を排除する）
+    "unicorn/prefer-string-starts-ends-with": "error",
+    // `map().flat()` を `flatMap()` に統一（意図を端的に表す API へ寄せる）
+    "unicorn/prefer-array-flat-map": "error",
+    // 値を選ぶだけの三項（`a ? a : b`）を論理演算子 `??` / `||` に統一する
+    "unicorn/prefer-logical-operator-over-ternary": "error",
+
+    // ---- デバッグ残骸 ----
+    // `debugger` 文を禁止（コミットされたブレークポイント残骸を防ぐ）
+    "no-debugger": "error",
+    // `alert` / `confirm` / `prompt` を禁止（ブロッキングなブラウザダイアログの混入を防ぐ）
+    "no-alert": "error",
+
+    // ---- 関数・引数の定義 ----
+    // 中身が空の関数を禁止（書きかけ・実装忘れを検出する）
+    "no-empty-function": "error",
+    // ループ内での関数定義を禁止（クロージャがループ変数を共有する典型バグを防ぐ）
+    "no-loop-func": "error",
+    // `arguments` オブジェクトを禁止し残余引数 `...args` に統一（型付け・可読性を担保する）
+    "prefer-rest-params": "error",
+    // コールバックは function 式でなくアロー関数に統一（this の取り回しの誤りを防ぐ）
+    // **allowNamedFunctions を立てること。** `memo(function Foo() {})` の名前は
+    // React DevTools の表示名になる。既定（false）だと --fix が無名アロー関数へ
+    // 書き換えてしまい、react/display-name のほうが落ちる。
+    "prefer-arrow-callback": ["error", { "allowNamedFunctions": true }],
+    // アロー関数の本体は不要な `{ return }` を省き式形に統一する
+    "arrow-body-style": ["error", "as-needed"],
+    // Union 引数で統合できるオーバーロードの分割を禁止し1シグネチャに統合する
+    "typescript/unified-signatures": "error",
+    // ブロック内などネストした位置での関数宣言を禁止（巻き上げの誤解を防ぐ）
+    "no-inner-declarations": "error",
+
+    // ---- 規模の上限 ----
+    // **ファイルは 300 行まで。空行もコメントも数える。テストも同じ。**
+    //
+    // 理由は「人が読む」より「Claude Code が読む」側にある。エージェントが 1 ファイルを
+    // 読む・直すコストは物理行数にほぼ比例する（TS 1 行 ≒ 10〜15 トークン）。
+    // 空行とコメントを数えるのは、読むトークンはそれでも減らないから。
+    // 300 にしたのは、200 まで締めると「1 部品／1 話題 = 1 ファイル」が `Foo.tsx` + `Foo.helpers.ts` の
+    // 対に割れて、同じ概念を触るのに Read が 1 回増えるため。
+    //
+    // 超えたら割る。**除外は 1 つも無い**。
+    "max-lines": ["error", { "max": 300, "skipBlankLines": false, "skipComments": false }],
+    //
+    // **関数や引数の数を縛るルール（max-lines-per-function / max-params /
+    // max-depth / max-nested-callbacks）は入れていない。**
+    //
+    // 引っかかるのは **まとまりのある引数がたまたま 3 個を超えた**関数が中心で、オブジェクト引数に畳んでも呼び出し側が
+    // 同じ値を詰め直すだけになる。
+    // 関数の分割はやる価値があるが、それは設計の話であって lint が数で急かす話ではない。
+    //
+    // デフォルト値を持つ引数は引数リストの末尾に置く（呼び出し時の undefined 明示を避ける）
+    "default-param-last": "error",
+
+    // 新しい JSX トランスフォーム（jsxImportSource: hono/jsx/dom）なので React の import は要らない
+    "react/react-in-jsx-scope": "off",
+    // リスト描画では各要素に key を必須化（再描画の差分検出を安定させる）
+    "react/jsx-key": "error",
+    // useEffect などの依存配列の漏れ・過不足を検出（古い値の参照バグを防ぐ）
+    "react/exhaustive-deps": "error",
+    // フックを条件分岐・ループの中で呼ばない（フックの根幹の規則）
+    "react/rules-of-hooks": "error",
+    // 配列の添字を key に使わない（並び替え・挿入で別の要素と取り違える）
+    "react/no-array-index-key": "error",
+    // 要らない Fragment（`<></>`）を禁止する
+    "react/jsx-no-useless-fragment": ["error", { "allowExpressions": true }],
+    // Fragment は `<>` 記法に統一する
+    "react/jsx-fragments": ["error", "syntax"],
+    // 真偽値の属性は値を省く（`<C disabled />`）
+    "react/jsx-boolean-value": ["error", "never"],
+    // 要らない中括弧を禁止し、文字列の属性は `prop="x"` に統一する
+    "react/jsx-curly-brace-presence": ["error", { "props": "never", "children": "never" }],
+    // 子の無い要素は自己終了（`<div />`）にする
+    "react/self-closing-comp": "error",
+    // innerHTML 相当（dangerouslySetInnerHTML）を禁止し、XSS の入口を塞ぐ
+    "react/no-danger": "error",
+    // target="_blank" に rel="noreferrer" を必須にする（tabnabbing を防ぐ）
+    "react/jsx-no-target-blank": "error",
+    // href="javascript:..." を禁止する
+    "react/jsx-no-script-url": "error",
+    // 同じ属性の重複（後勝ちで消える）を禁止する
+    "react/jsx-no-duplicate-props": "error",
+    // children を属性で渡さない（入れ子で書く）
+    "react/no-children-prop": "error",
+    // JSX の中の `// コメント` が文字として出てしまう書き間違いを検出する
+    "react/jsx-no-comment-textnodes": "error",
+    // void 要素（<input> など）に子を渡さない
+    "react/void-dom-elements-no-children": "error",
+    // コンポーネント名は PascalCase（DOM 要素と区別する）
+    "react/jsx-pascal-case": "error",
+    // useState の戻り値は `[x, setX]` の名前にそろえる
+    "react/hook-use-state": "error",
+    // コンポーネントは関数宣言で書く（`const Foo = () => …` にしない）
+    "react/function-component-definition": [
+      "error",
+      {
+        "namedComponents": "function-declaration",
+        "unnamedComponents": ["arrow-function", "function-expression"]
+      }
+    ],
+    // 描画のたびに作り直されるコンポーネント（関数の中で定義した component）を禁止する
+    "react/no-unstable-nested-components": "error",
+    // コンポーネントを export するファイルは、コンポーネントだけを export する（1 ファイル 1 関心事）
+    "react/only-export-components": ["error", { "allowConstantExport": true }],
+
+    // ---- JSX のアクセシビリティ（jsx-a11y。試験の axe-core と二重に見る） ----
+    "jsx-a11y/alt-text": "error",
+    "jsx-a11y/anchor-is-valid": "error",
+    "jsx-a11y/anchor-has-content": "error",
+    "jsx-a11y/aria-props": "error",
+    "jsx-a11y/aria-proptypes": "error",
+    "jsx-a11y/aria-role": "error",
+    "jsx-a11y/aria-unsupported-elements": "error",
+    "jsx-a11y/role-has-required-aria-props": "error",
+    "jsx-a11y/role-supports-aria-props": "error",
+    // 入力欄には対応する label を必須にする（何の欄か読み上げられるように）
+    "jsx-a11y/label-has-associated-control": "error",
+    "jsx-a11y/heading-has-content": "error",
+    "jsx-a11y/html-has-lang": "error",
+    // クリックで動くものはキーボードでも動かせること
+    "jsx-a11y/click-events-have-key-events": "error",
+    "jsx-a11y/no-static-element-interactions": "error",
+    "jsx-a11y/no-noninteractive-element-interactions": "error",
+    "jsx-a11y/no-autofocus": "error",
+    "jsx-a11y/anchor-ambiguous-text": "error",
+    // ボタンなど操作できる要素には名前（文字か aria-label）を必須にする
+    "jsx-a11y/control-has-associated-label": "error",
+    "jsx-a11y/interactive-supports-focus": "error",
+    "jsx-a11y/no-aria-hidden-on-focusable": "error",
+    "jsx-a11y/no-distracting-elements": "error",
+    "jsx-a11y/no-noninteractive-tabindex": "error",
+    "jsx-a11y/no-redundant-roles": "error",
+    "jsx-a11y/tabindex-no-positive": "error",
+    "jsx-a11y/no-access-key": "error",
+    "jsx-a11y/lang": "error",
+    // **SVG の role="img" は外す。** `<svg role="img" aria-label="…">` は SVG を 1 枚の絵として
+    "jsx-a11y/prefer-tag-over-role": "off",
+
+    // ---- 制御フロー（if / switch / 三項） ----
+    // Else の前で return している場合は else を禁止（早期 return スタイルに統一）
+    "no-else-return": "error",
+    // Else 内の単独 if を禁止し else if に統一（無駄なネストを排除）
+    "no-lonely-if": "error",
+    // 不要な三項（`cond ? true : false` 等）を禁止
+    "no-unneeded-ternary": "error",
+    // `else if` の条件重複を禁止（コピペミスで常に false になる分岐を検出する）
+    "no-dupe-else-if": "error",
+    // `if (true)` 等の定数条件を禁止（書き間違い・消し忘れの分岐を検出する）
+    "no-constant-condition": "error",
+    // 単純な if/else を三項に統一（値の分岐代入を簡潔にする）
+    "unicorn/prefer-ternary": "error",
+    // Switch の default は最後に置く
+    "default-case-last": "error",
+    // Case 落ち（break/return 忘れ）を禁止し、各 case を独立させる
+    "no-fallthrough": "error",
+    // Union を switch で分岐するとき case 漏れをエラー化（網羅性を保証する）。
+    // **default があっても網羅済みとはみなさない**（considerDefaultExhaustiveForUnions: false）。
+    // 判別ユニオンに種類を足したとき、default に黙って吸われず、どの switch も決め直させるため
+    // union でない値の switch は default 必須。
+    "typescript/switch-exhaustiveness-check": [
+      "error",
+      { "considerDefaultExhaustiveForUnions": false, "requireDefaultForNonUnion": true }
+    ],
+    // ラベルと `label: break` を禁止。多重ループを抜ける仕掛けは入れず、関数に切り出す。
+    "no-labels": "error",
+    // ラベルと同じ名前の変数を禁止（上と同じくラベルを使わないことの固定）
+    "no-label-var": "error",
+    // `__iterator__` を禁止（廃れた SpiderMonkey 拡張。for-of と Symbol.iterator に寄せる）
+    "no-iterator": "error",
+    // `for...in` は `hasOwnProperty` で守る
+    "guard-for-in": "error",
+    // 配列に `for...in` を使うのを禁止（添字が文字列になる罠）※type-aware
+    "typescript/no-for-in-array": "error",
+    // 何度も `includes` で引く配列は Set にする（O(n·m) を作らないための歯止め）
+    "unicorn/prefer-set-has": "error",
+    // `[...iterable]` してから回すだけの無駄な配列化を禁止する
+    "unicorn/no-useless-iterator-to-array": "error",
+    // **`no-continue` は入れない**。木の探索などでは `continue` が素直な書き方になる。
+    // Yoda 記法（`5 === x`）を禁止し `x === 5` に統一
+    "yoda": "error",
+    // `if (arr.length)` のような暗黙の長さ判定を禁止し `arr.length > 0` を強制（strict-boolean-expressions と同じ思想で明示的な比較に寄せる）
+    "unicorn/explicit-length-check": "error",
+
+    // ---- 式・演算子 ----
+    // 文字列連結は `+` でなくテンプレートリテラルに統一
+    "prefer-template": "error",
+    // `x = x + 1` を `x += 1` に統一
+    "operator-assignment": ["error", "always"],
+    // `++` / `--` を禁止し `+= 1` に統一（暗黙の副作用を排除）
+    "no-plusplus": "error",
+    // 関数引数の再代入を禁止（引数は不変として扱う）
+    "no-param-reassign": "error",
+    // 不要な `undefined` の明示（引数末尾や return undefined 等）を禁止（冗長な記述を排除する）
+    // **unicorn/no-useless-undefined は入れない。typescript/consistent-return と正面から衝突する。**
+    // cleanup を返す useEffect のように「値を返す枝と返さない枝」がある関数では、
+    // consistent-return が `return undefined;` を要求し、このルールが同じ場所で
+    // `return;` を要求する。両立しないので、誤りを実際に指すほう（consistent-return）を採る。
+    //
+    // 引数側（`f(undefined)`）を消す挙動も、「undefined を渡したときの挙動」そのものを確かめる
+    // 試験とぶつかる。
+    // `.filter(...).length > 0` などを `.some(...)` に統一（意図を端的に表す API へ寄せる）
+    "unicorn/prefer-array-some": "error",
+    // `indexOf(x) > -1` を `includes(x)` に統一（存在判定を端的に表す）
+    "typescript/prefer-includes": "error",
+    // `isNaN` / `parseInt` などを `Number.isNaN` / `Number.parseInt` に統一（グローバル版の罠を避ける）
+    "unicorn/prefer-number-properties": "error",
+    // `x instanceof Array` を `Array.isArray(x)` に統一（別realm配列の誤判定を防ぐ）
+    "unicorn/no-instanceof-array": "error",
+    // `replace` の全置換用途は `replaceAll` に統一（正規表現 /g への取り違えを防ぐ）
+    "unicorn/prefer-string-replace-all": "error",
+    // `new Date().getTime()` を `Date.now()` に統一（不要な Date インスタンス生成を避ける）
+    "unicorn/prefer-date-now": "error",
+    // 使わない catch 引数は省略する（`catch {}`、不要な error バインドを排除する）
+    "unicorn/prefer-optional-catch-binding": "error",
+    // `Object.assign({}, ...)` をオブジェクトスプレッドに統一
+    "prefer-object-spread": "error",
+    // `apply` での配列展開をスプレッド構文に統一
+    "prefer-spread": "error",
+    // 文字列リテラル同士の無意味な連結（`"a" + "b"`）を禁止
+    "no-useless-concat": "error",
+    // カンマ演算子（`a, b`）を禁止（意図の読み取りにくい副作用の連結を防ぐ）
+    "no-sequences": "error",
+    // 否定条件 + else（`if (!x) … else …`）を禁止し、肯定条件を先に書かせる（読みやすさを担保する）
+    "no-negated-condition": "error",
+    // `!!x` / `+x` / `"" + x` などの短絡的な型変換を禁止し Boolean() / Number() / String() を強制（暗黙変換を排除し strict-boolean-expressions と同じ思想で明示させる）
+    "no-implicit-coercion": "error",
+
+    // ---- TypeScript の型・記法 ----
+    // Any を全面禁止
+    "typescript/no-explicit-any": "error",
+    // 型定義は type に統一（`interface` を禁止）
+    "typescript/consistent-type-definitions": ["error", "type"],
+    // 配列型は `T[]` 記法に統一（`Array<T>` を禁止）
+    "typescript/array-type": ["error", { "default": "array" }],
+    // 型の import は `import type` に統一
+    // fixStyle は inline にする。既定の separate-type-imports は同じモジュールから
+    // 値と型を 2 文に割ってしまい、no-duplicate-imports / import/no-duplicates と衝突する。
+    "typescript/consistent-type-imports": ["error", { "fixStyle": "inline-type-imports" }],
+    // 非 null アサーション `!` を禁止（暗黙の握りつぶしを防ぐ）
+    "typescript/no-non-null-assertion": "error",
+    // `||` ではなく `??` を使う（0/'' の誤判定を防ぐ）。
+    // 文字列と真偽値だけは対象外にする。空文字や false を拾うこと自体が目的の `||` があり、`??` に直すと挙動が変わるため。
+    "typescript/prefer-nullish-coalescing": [
+      "error",
+      { "ignorePrimitives": { "string": true, "boolean": true } }
+    ],
+    // ネストした分岐参照は optional chaining `?.` に統一
+    "typescript/prefer-optional-chain": "error",
+    // 宣言したのに使われない変数・引数・import を禁止（デッドコードの混入を防ぐ）
+    "no-unused-vars": "error",
+    // リテラルは `as Foo` でなく `as const` に統一（不要な型アサーションを避け、リテラル型を保つ）
+    "typescript/prefer-as-const": "error",
+    // `foo?.bar!` のような optional chain への非 null アサーション併用を禁止（undefined を握りつぶす危険な記法を防ぐ）
+    "typescript/no-non-null-asserted-optional-chain": "error",
+    // `const n: number = 1` のような初期値から自明な型注釈を禁止（冗長な記述を排除する）
+    "typescript/no-inferrable-types": "error",
+    // 型上つねに true / false になる無意味な条件を禁止（デッドな分岐や誤った null チェックを検出する）※型情報が必要
+    "typescript/no-unnecessary-condition": "error",
+    // 型を変えない無意味な型アサーション（`x as T`）を禁止（冗長・誤魔化しの as を排除する）※型情報が必要
+    "typescript/no-unnecessary-type-assertion": "error",
+    // Any 値の変数・プロパティへの代入を禁止（外部由来の any が型システムをすり抜けるのを防ぐ）※type-aware
+    "typescript/no-unsafe-assignment": "error",
+    // Any 値の関数呼び出しを禁止（any 経由の実行時エラーを防ぐ）※型情報が必要
+    "typescript/no-unsafe-call": "error",
+    // Any 値のプロパティアクセスを禁止（存在しないプロパティ参照を型で検出する）※型情報が必要
+    "typescript/no-unsafe-member-access": "error",
+    // Any 値の return を禁止（戻り値経由で any が伝播するのを防ぐ）※型情報が必要
+    "typescript/no-unsafe-return": "error",
+    // Any 値の引数渡しを禁止（呼び出し先へ any が流れ込むのを防ぐ）※型情報が必要
+    "typescript/no-unsafe-argument": "error",
+    // テンプレートリテラルに埋め込む式を string 系に限定（object の "[object Object]" 化などを防ぐ）※型情報が必要
+    "typescript/restrict-template-expressions": "error",
+    // `+` の両辺を number / string に限定（型の異なる値の加算による暗黙変換を防ぐ）※型情報が必要
+    "typescript/restrict-plus-operands": "error",
+    // `x === true` のような boolean リテラルとの冗長な比較を禁止（そのまま条件に書かせる）※型情報が必要
+    "typescript/no-unnecessary-boolean-literal-compare": "error",
+    // 動的キーでの `delete obj[key]` を禁止（最適化阻害・意図しない削除を防ぐ）
+    "typescript/no-dynamic-delete": "error",
+    // Object をそのまま文字列化して `"[object Object]"` になる箇所を禁止（テンプレートや String() での意図しない文字列化を防ぐ）※type-aware
+    "typescript/no-base-to-string": "error",
+    // 文字列以外のイテラブルでないスプレッドや誤ったスプレッド（文字列を配列展開等）を禁止する※type-aware
+    "typescript/no-misused-spread": "error",
+    // 配列に対する `delete arr[i]`（穴あき配列を生む）を禁止し splice / filter へ誘導する※type-aware
+    "typescript/no-array-delete": "error",
+    // Number 以外への単項マイナス `-x` を禁止（文字列やオブジェクトへの誤った適用を防ぐ）※type-aware
+    "typescript/no-unsafe-unary-minus": "error",
+    // `@deprecated` が付いた API の使用を禁止（非推奨 API への依存を防ぐ）※type-aware
+    "typescript/no-deprecated": "error",
+    // Union / intersection 内の重複した型構成要素（`A | A`）を禁止する※type-aware
+    "typescript/no-duplicate-type-constituents": "error",
+    // `string | any` のように他を飲み込む無意味な型構成要素を禁止する※type-aware
+    "typescript/no-redundant-type-constituents": "error",
+    // デフォルトと同一の型引数の明示を禁止（冗長な型引数を排除する）※type-aware
+    "typescript/no-unnecessary-type-arguments": "error",
+    // 1回しか使われない型パラメータを禁止（不要なジェネリック化を排除する）※type-aware
+    "typescript/no-unnecessary-type-parameters": "error",
+    // `` `${"a"}` `` のような埋め込む必要のないテンプレートリテラル式を禁止する※type-aware
+    "typescript/no-unnecessary-template-expression": "error",
+    // `String(str)` のように型を変えない無意味な型変換を禁止する※type-aware
+    "typescript/no-unnecessary-type-conversion": "error",
+    // 既に同じ値になる効かないデフォルト引数・デフォルト分割代入を禁止する※type-aware
+    "typescript/no-useless-default-assignment": "error",
+    // `.filter(...)[0]` を `.find()` に統一（最初の1件取得の意図を端的に表す）※type-aware
+    "typescript/prefer-find": "error",
+    // `reduce` の結果型は第2引数のアサーションでなく型引数で指定させる※type-aware
+    "typescript/prefer-reduce-type-parameter": "error",
+    // メソッドチェーンを返す関数の戻り値型は具象クラスでなく `this` 型に統一する（継承時のチェーンを壊さない）※type-aware
+    "typescript/prefer-return-this-type": "error",
+    // 型の再エクスポートは `export type { ... }` に統一する（値とのエクスポート経路を分ける）※type-aware
+    "typescript/consistent-type-exports": "error",
+    // 関数内で値ありの return と値なしの return の混在を禁止（戻り値の有無を統一する）※type-aware
+    "typescript/consistent-return": "error",
+    // Void が期待される箇所（コールバック等）に値を返す関数を渡すのを禁止する※type-aware
+    "typescript/strict-void-return": "error",
+    // `[10, 1, 2].sort()` の文字列順ソートの罠を防ぐため、数値配列等の sort に比較関数を必須化する※type-aware
+    "typescript/require-array-sort-compare": "error",
+    // 配列に対する for...in を禁止（インデックスが文字列化され順序保証もない罠を型で検出する）※type-aware
+    "typescript/no-for-in-array": "error",
+    // 既に void を返す式への void 演算子など無意味な void を禁止する※type-aware
+    "typescript/no-meaningless-void-operator": "error",
+    // 数値 enum と文字列 enum が混在した enum を禁止する※type-aware
+    "typescript/no-mixed-enums": "error",
+    // Namespace 内などで不要な修飾子（`NS.Member` の冗長な NS.）を禁止する※type-aware
+    "typescript/no-unnecessary-qualifier": "error",
+    // Enum 値と生の値（number / string）の比較を禁止（enum 外の値との比較ミスを型で検出する）※type-aware
+    "typescript/no-unsafe-enum-comparison": "error",
+    // 型を絞り込まない・安全でない型アサーション（`x as T`）を禁止する※type-aware
+    "typescript/no-unsafe-type-assertion": "error",
+
+    // ---- エラーの投げ方 ----
+    // `throw Error()` を禁止し `throw new Error()` に統一（new 忘れによる挙動差を防ぐ）
+    "unicorn/throw-new-error": "error",
+    // Error には必ずメッセージを渡す（`new Error()` の空メッセージを禁止しデバッグ情報を担保する）
+    "unicorn/error-message": "error",
+    // Throw は Error オブジェクトに限定（文字列など非 Error の throw を禁止しスタックトレースを担保する）※型情報が必要
+    "typescript/only-throw-error": "error",
+
+    // ---- 非同期処理の安全性 ----
+    // ループ内 await を禁止（直列実行による性能劣化を防ぎ、Promise.all 等での並列化に誘導する）
+    "no-await-in-loop": "error",
+    // Await / catch されない浮いた Promise を禁止（エラーの握りつぶし・順序バグを防ぐ）※型情報が必要
+    "typescript/no-floating-promises": "error",
+    // 非同期関数を boolean 文脈や同期コールバックに誤って渡すのを禁止（意図しない即時 resolve を防ぐ）※型情報が必要
+    "typescript/no-misused-promises": "error",
+    // Thenable でない値への await を禁止（無意味な await を排除する）※型情報が必要
+    "typescript/await-thenable": "error",
+    // Await を含まない async 関数を禁止（無意味な async 宣言を排除する）
+    "require-await": "error",
+    // `new Promise(async () => …)` を禁止（executor 内の reject 喪失バグを防ぐ）
+    "no-async-promise-executor": "error",
+    // Promise executor 内での return を禁止（戻り値は無視されるため誤用を防ぐ）
+    "no-promise-executor-return": "error",
+    // `(await fn()).foo` を禁止し一度変数に受けさせる（await の優先順位の誤読を防ぐ）
+    "unicorn/no-await-expression-member": "error",
+    // `return await` の扱いを統一（try 内では await を保持しスタックトレースを担保する）※型情報が必要
+    "typescript/return-await": "error",
+    // `.then` のネストを禁止（チェーンを平坦化し await へ誘導する）
+    "promise/no-nesting": "error",
+    // 不要な `Promise.resolve()` / `Promise.reject()` ラップを禁止（値や throw をそのまま返させる）
+    "promise/no-return-wrap": "error",
+    // Promise executor の引数名を `resolve` / `reject` に統一する
+    "promise/param-names": "error",
+    // `new Promise.resolve()` のような static メソッドの誤った new 呼び出しを禁止
+    "promise/no-new-statics": "error",
+    // `then` / `catch` に渡す引数の数を検証（コールバック渡し忘れ等を防ぐ）
+    "promise/valid-params": "error",
+    // `.then(...)` より `await` を優先（async/await スタイルに統一する）
+    "promise/prefer-await-to-then": "error",
+    // Promise が複数回 resolve/reject される実装を禁止（レスポンス二重送出などのバグを検出する）
+    "promise/no-multiple-resolved": "error",
+    // `finally` 内の return を禁止（resolve 値を握りつぶし上書きする誤りを防ぐ）
+    "promise/no-return-in-finally": "error",
+    // Promise の中でコールバックを呼ぶ混在を禁止（async/await へ統一する）
+    "promise/no-callback-in-promise": "error",
+    // コールバックの中で Promise を扱う混在を禁止（async/await へ統一する）
+    "promise/no-promise-in-callback": "error",
+    // コールバック形式より async/await を優先させる（エラー伝播を一貫させる）
+    "promise/prefer-await-to-callbacks": "error",
+
+    // ---- 実行時の正しさ ----
+    // Promise の reject は Error オブジェクトで行う（文字列 reject を禁止しスタックトレースを担保する）
+    "prefer-promise-reject-errors": "error",
+    // `parseInt` は基数を必須化（`parseInt("08")` 等の進数の取り違えを防ぐ）
+    "radix": "error",
+    // `with` 文を禁止（スコープを曖昧にし最適化も妨げる構文を排除する）
+    "no-with": "error",
+
+    // ---- 正規表現 ----
+    // 制御文字（`\x1f` 等）を正規表現に書くのを禁止（コピペ事故・不可視文字の混入を防ぐ）
+    "no-control-regex": "error",
+    // 絵文字・結合文字を文字クラスに入れる誤りを禁止（意図しない誤マッチを防ぐ）
+    "no-misleading-character-class": "error",
+    // 空の文字クラス `[]`（絶対にマッチしない）を禁止（書き間違いを検出する）
+    "no-empty-character-class": "error",
+    // 常に空文字にマッチする無効な後方参照を禁止（壊れた正規表現を検出する）
+    "no-useless-backreference": "error",
+    // 連続スペースの素書きを禁止し `\s{n}` に統一（スペース数の取り違えを防ぐ）
+    "no-regex-spaces": "error",
+    // `new RegExp("(")` のような実行時エラーになる動的正規表現を禁止する
+    "no-invalid-regexp": "error",
+    // `/=` で始まる紛らわしい正規表現を禁止（除算代入との取り違えを防ぐ）
+    "no-div-regex": "error",
+    // 定数文字列からの `new RegExp(...)` をリテラル `/.../ ` に統一（不要なエスケープ・実行時生成を避ける）
+    "prefer-regex-literals": "error",
+    // 正規表現に `u` フラグを必須化（サロゲートペア・文字コードの罠を回避する）
+    "require-unicode-regexp": "error",
+    // 真偽判定は `regexp.test(str)` に統一（`str.match()` の戻り値誤用を防ぐ）
+    "unicorn/prefer-regexp-test": "error",
+    // グローバルでない検索は `regexp.exec()` に統一（`str.match()` より高速・意図が明確）
+    "typescript/prefer-regexp-exec": "error",
+
+    // ---- 数値計算 ----
+    // `x === NaN` のような必ず false になる比較を禁止（NaN 判定は Number.isNaN へ誘導する）
+    "use-isnan": "error",
+    // `x === -0` を禁止し Object.is へ誘導（符号付きゼロの取り違えを防ぐ）
+    "no-compare-neg-zero": "error",
+    // `x === x` のような無意味な自己比較を禁止（NaN チェックの書き間違いを検出する）
+    "no-self-compare": "error",
+    // `Number` で精度が落ちる数値リテラル（`9007199254740993` 等）を禁止（桁落ちバグを防ぐ）
+    "no-loss-of-precision": "error",
+    // `~~x` / `x | 0` のようなビット演算での切り捨てを禁止し Math.trunc に統一（符号・32bit境界のバグを防ぐ）
+    "unicorn/prefer-math-trunc": "error",
+    // 手書きの数式を標準 Math API に統一（`Math.sqrt(a*a+b*b)` → `Math.hypot` 等、誤差の出やすい計算を避ける）
+    "unicorn/prefer-modern-math-apis": "error",
+
+    // ---- class の定義と継承 ----
+    // 同名クラスメンバの重複定義を禁止（後勝ちで消えるバグを防ぐ）
+    "no-dupe-class-members": "error",
+    // 派生クラスでの `super()` 呼び忘れ・余計な呼び出しを禁止（実行時エラーを防ぐ）
+    "constructor-super": "error",
+    // `super()` より前の `this` / `super` 参照を禁止（初期化前アクセスの実行時エラーを防ぐ）
+    "no-this-before-super": "error",
+    // Getter が値を返さないのを禁止（undefined が返る取りこぼしを防ぐ）
+    "getter-return": "error",
+    // Constructor での値 return を禁止（無視される誤用を防ぐ）
+    "no-constructor-return": "error",
+    // 空・冗長なコンストラクタを禁止（不要な記述を排除する）
+    "no-useless-constructor": "error",
+    // Static のみ / 空の「名前空間代わりの class」を禁止（関数やモジュールへ誘導する）
+    "typescript/no-extraneous-class": "error",
+    // `const self = this` のような this の別名束縛を禁止（アロー関数へ誘導する）
+    "typescript/no-this-alias": "error",
+    // オーバーロード署名を隣接させる（散在による見落としを防ぐ）
+    "typescript/adjacent-overload-signatures": "error",
+    // 同名の get / set を隣接させる（対応関係を読みやすくする）
+    "grouped-accessor-pairs": "error",
+
+    // ---- モジュール参照（import） ----
+    // Node.js コアモジュールの import は `node:` プレフィックスを必須化
+    "unicorn/prefer-node-protocol": "error",
+    // 循環依存（import の輪）を禁止（初期化順序バグや密結合を防ぐ）
+    "import/no-cycle": "error",
+    // 同一モジュールからの複数 import を1つに統合する
+    // preferInline を立てると、同じモジュールへの値 import と型 import を
+    // `import { value, type Thing }` の 1 文にまとめてくれる。
+    "import/no-duplicates": ["error", { "preferInline": true }],
+    // 重複・無効な export を禁止（同名の二重 export などモジュール定義の壊れを検出する）
+    "import/export": "error",
+    // モジュールが自分自身を import するのを禁止（自己循環・典型的な記述ミスを防ぐ）
+    "import/no-self-import": "error",
+    // `export let` / `export var` を禁止（外部から書き換え可能な可変バインディングの漏れを防ぐ）
+    "import/no-mutable-exports": "error",
+    // `import {} from "x"` のような空の named import ブロックを禁止（消し忘れ・無意味な記述を排除する）
+    "import/no-empty-named-blocks": "error",
+    // Import 文はファイル先頭にまとめる（順序・並べ替えは oxfmt の sortImports が担当）
+    "import/first": "error",
+    // 名前空間インポート（`import * as ns from "..."`）を禁止し、名前付き import に統一する
+    "import/no-namespace": "error",
+    // 相対 import の指定子に**コードの拡張子を書かせない**。
+    // `moduleResolution: "bundler"` / `noEmit: true` なので tsc は何も出力せず、
+    // 解決するのは Vite と bun。**`.js` は「出力後のファイル名」であってソースには
+    // 存在しない**ので、書くと実体とずれるだけで得るものが無い（`./foo.js` と書いてあるのに
+    // 隣にあるのは `foo.ts`）。NodeNext で tsc が `.js` を出力する構成なら必須だが、ここは違う。
+    //
+    // **`import/extensions` ではなくこちらを使っている。** 比べた結果:
+    // - import/extensions は `export type * from './x.js'` と動的 `import('./x.js')` を取りこぼす。
+    //   このルールは import / export の全形（`export * from` / `export { x } from` /
+    //   `export type * from`）と動的 import を捕まえる。
+    // - import/extensions はグローバル規則 "never" を書くと **未知の拡張子まで全部違反にする**ため、
+    //   `.png` / `.woff2` / `.wasm` を import した瞬間に落ちる。pattern に許可リストを
+    //   足し続ける保守が要る。正規表現なら禁止したい拡張子だけを書けば済み、アセットは素通りする。
+    // - なお import/extensions を `["error", { pattern: … }]` の 2 要素形で書くと
+    //   **oxlint 1.78.0 は黙って無視する**（検出 0 件）。効いていないことに気付けないので使わない。
+    //
+    // 先頭の `^\.{1,2}/` で相対指定子に限定しているので、bare 指定子（`foo/dist/bar.js` のような
+    // subpath exports）や `@app/*` には当たらない。末尾の `$` で錨を打っているので、
+    // クエリ付き（`./x.png?url` など。拡張子が要る）も対象外になる。
+    // **自動修正は無い**ので、違反が出たら手で拡張子を消すこと。
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "regex": "^\\.{1,2}/.*\\.(js|jsx|mjs|cjs|ts|tsx|mts|cts)$",
+            "message": "import の指定子に拡張子は書かない。解決するのは bun で、`.js` はソースに存在しないファイル名になる。"
+          }
+        ]
+      }
+    ],
+
+    // ---- Node 由来の危険な記法 ----
+    // 同期 I/O（fs.readFileSync 等）を禁止（イベントループを止めるリクエスト処理のブロックを防ぐ）
+    "node/no-sync": "error",
+    // `new require(...)` を禁止（require はコンストラクタでないため誤用を防ぐ）
+    "node/no-new-require": "error",
+    // Require と通常宣言の混在を禁止（モジュール読み込みの見通しを保つ）
+    "node/no-mixed-requires": "error",
+    // `__dirname + "/x"` のような文字列でのパス連結を禁止し path.join / URL に統一（OS 差・区切り文字バグを防ぐ）
+    "node/no-path-concat": "error",
+    // `exports = ...`（exports 自体への再代入で公開が消える誤り）を禁止する
+    "node/no-exports-assign": "error",
+    // コールバックの第1引数 err の握りつぶしを禁止（エラー処理漏れを防ぐ）
+    "node/handle-callback-err": "error",
+
+    // ---- モジュールシステムを ESM に固定 ----
+    // `require` / `module.exports`（CommonJS）を禁止し ESM に統一する
+    "import/no-commonjs": "error",
+    // AMD（define / require 配列形式）を禁止する
+    "import/no-amd": "error",
+    // `require(variable)` のような動的 require を禁止（静的解析・バンドルを阻害するため）
+    "import/no-dynamic-require": "error",
+    // `/etc/...` のような絶対パス import を禁止（環境依存・移植性低下を防ぐ）
+    "import/no-absolute-path": "error",
+    // `loader!module` 等の webpack ローダ構文を禁止する
+    "import/no-webpack-loader-syntax": "error",
+
+    // ---- コード評価・プロセス制御 ----
+    // `process.exit()` を禁止（強制終了でクリーンアップを飛ばす事故を防ぐ。エラーは throw で伝播させる）
+    "unicorn/no-process-exit": "error",
+    // `eval` を禁止（任意コード実行による重大なセキュリティリスクを排除する）
+    "no-eval": "error",
+    // `new Function(...)` を禁止（eval 相当の動的コード生成を排除する）
+    "no-new-func": "error",
+    // `setTimeout("code", …)` 等の文字列によるコード実行（暗黙の eval）を禁止する
+    "typescript/no-implied-eval": "error",
+    // `javascript:` 形式の script URL を禁止（XSS/注入の入口を塞ぐ）
+    "no-script-url": "error",
+
+    // ---- ブラウザ API ----
+    // `el.appendChild`/`insertBefore` 等の旧 DOM API を `append`/`before`/`after` などのモダン API に統一
+    "unicorn/prefer-modern-dom-apis": "error",
+    // `appendChild` を `append` に統一（複数ノード・文字列を一度に追加でき記述が簡潔になる）
+    "unicorn/prefer-dom-node-append": "error",
+    // `parentNode.removeChild(x)` を `x.remove()` に統一（親参照を辿る冗長な記述を排除する）
+    "unicorn/prefer-dom-node-remove": "error",
+    // `getAttribute("data-x")` を `dataset.x` に統一（data 属性アクセスの記法を揃える）
+    "unicorn/prefer-dom-node-dataset": "error",
+    // `innerText` を `textContent` に統一（reflow を誘発せず挙動も安定する方へ寄せる）
+    "unicorn/prefer-dom-node-text-content": "error",
+    // `getElementById`/`getElementsByClassName` 等を `querySelector(All)` に統一（DOM 取得 API を一本化する）
+    "unicorn/prefer-query-selector": "error",
+    // 廃止予定の `event.keyCode`/`which` を禁止し `event.key` に統一（数値コードの取り違えを防ぐ）
+    "unicorn/prefer-keyboard-event-key": "error",
+    // `onclick = ...` 等のハンドラ代入を禁止し `addEventListener` に統一（既存ハンドラの上書き事故を防ぐ）
+    "unicorn/prefer-add-event-listener": "error",
+    // `FileReader` を `blob.text()`/`blob.arrayBuffer()` に統一（コールバック地獄を避け Promise 化する）
+    "unicorn/prefer-blob-reading-methods": "error",
+    // `document.cookie` への直接代入を禁止（壊れやすく安全でない Cookie 操作を排除する）
+    "unicorn/no-document-cookie": "error",
+    // `postMessage` の targetOrigin 省略を禁止（`"*"` への意図しない送信＝情報漏洩を防ぐ）
+    "unicorn/require-post-message-target-origin": "error",
+
+    // **型 import の形は 2 本の TypeScript のルールで決める**（import/consistent-type-specifier-style は使わない）:
+    // - 値と型が混ざる import は 1 文のまま `import { value, type Thing }`（typescript/consistent-type-imports の inline）。
+    //   2 文に割ると no-duplicate-imports / import/no-duplicates と衝突する。
+    // - 中身が全部型なら `import type { Thing }`（typescript/no-import-type-side-effects）。
+    //   verbatimModuleSyntax では `import { type Thing }` が `import {}` として残り、読む必要の無い
+    //   モジュールを実行時に読み込んでしまう（TypeScript の公式の勧め）。
+    // import/consistent-type-specifier-style の prefer-inline は 2 つ目と正面からぶつかるので外した。
+    // unicorn/prefer-export-from（import してそのまま export を禁止）は下の 2026-12 の追加で入れた。
+    // switch の case は必ずブロック `{}` で囲む（case をまたぐ変数宣言の漏れを防ぐ）
+    "unicorn/switch-case-braces": "error",
+    // **unicorn/number-literal-case は入れない（18 件）。oxfmt と真正面から衝突する。**
+    // このルールは 16 進の桁を大文字（`0xFEE0`）にしろと言うが、oxfmt は整形時に
+    // 必ず小文字（`0xfee0`）へ直す。両方入れると `mise run lint`
+    // （oxlint → oxfmt --check）が構造的に緑にならず、`mise run fmt`
+    // （oxfmt → oxlint --fix）は互いを打ち消し合って往復する。
+    // リテラルの見た目はフォーマッタの持ち場なので、そちらに委ねる。
+    // `window` でなく `globalThis` を使う（Worker とテスト環境で同じコードが動く）
+    "unicorn/prefer-global-this": "error",
+    // catch の引数名は `error` に統一する
+    "unicorn/catch-error-name": "error",
+    // switch には `default` を必須化（union の網羅は switch-exhaustiveness-check、実行時の取りこぼしはこちらで見る）
+    // **eslint の default-case は入れない。** union を網羅する switch では
+    // TypeScript の網羅性解析のほうが強く、そこに `default` を足すと到達しない枝が増える。
+    // 「新しい variant を足したのに分岐を書き忘れた」は
+    // typescript/switch-exhaustiveness-check が型で捕まえる。
+    // 同じモジュールからの import 文の重複を禁止する
+    "no-duplicate-imports": "error",
+    // ==== 新しい書き方へ寄せ、古い書き方を書けなくする ====
+    // ---- 新しい API・構文へ寄せる ----
+    // `Object.prototype.hasOwnProperty.call(o, k)` を禁止し `Object.hasOwn(o, k)` に統一（ES2022）
+    "prefer-object-has-own": "error",
+    // `Math.pow(a, b)` を禁止し `a ** b` に統一（ES2016）
+    "prefer-exponentiation-operator": "error",
+    // `parseInt('1010', 2)` を禁止し `0b1010` などのリテラルに統一
+    "prefer-numeric-literals": "error",
+    // `{ a: a }` / `{ f: function () {} }` を禁止し短い書き方 `{ a }` / `{ f() {} }` に統一
+    "object-shorthand": "error",
+    // `a = a ?? b` や `if (!a) a = b` を `a ??= b` に統一（ES2021 の論理代入）
+    "logical-assignment-operators": ["error", "always", { "enforceForIfStatements": true }],
+    // `{ ['a']: 1 }` の不要な計算キーを禁止
+    "no-useless-computed-key": "error",
+    // `new String()` / `new Number()` / `new Boolean()` を禁止（包みのオブジェクトは比較を壊す）
+    "no-new-wrappers": "error",
+    // `new Object()` / `Object()` を禁止し `{}` に統一
+    "no-object-constructor": "error",
+    // `__proto__` を禁止し `Object.getPrototypeOf` / `Object.create` に統一
+    "no-proto": "error",
+    // 文字列の 8 進エスケープ（`\251`）を禁止（strict mode の古い書き方）
+    "no-octal-escape": "error",
+    // `let x = undefined` を禁止（書かなくても undefined）
+    "no-undef-init": "error",
+    // 行末 `\` で続ける複数行の文字列を禁止しテンプレートリテラルに統一
+    "no-multi-str": "error",
+    // `a = b = c` の連鎖代入を禁止
+    "no-multi-assign": "error",
+    // 何もしない `{ }` のブロックを禁止
+    "no-lone-blocks": "error",
+    // 普通の引用符の中の `${x}` を禁止（テンプレートリテラルの書き間違い）
+    "no-template-curly-in-string": "error",
+    // map / filter などのコールバックで値の返し忘れを禁止
+    "array-callback-return": "error",
+    // `Symbol()` に説明を必須にする（デバッグで見分けが付くように）
+    "symbol-description": "error",
+    // `arr[arr.length - 1]` を禁止し `arr.at(-1)` に統一（ES2022）
+    "unicorn/prefer-at": "error",
+    // 配列を壊す `sort()` / `reverse()` を禁止し `toSorted()` / `toReversed()` に統一（ES2023）
+    "unicorn/no-array-sort": "error",
+    "unicorn/no-array-reverse": "error",
+    // `concat` / `reduce` での平坦化を禁止し `.flat()` に統一
+    "unicorn/prefer-array-flat": "error",
+    // `indexOf(x) !== -1` を禁止し `includes(x)` に統一（文字列・配列とも）
+    "unicorn/prefer-includes": "error",
+    // `Array.from(x)` / `concat` / `slice()` でのコピーをスプレッドに統一
+    "unicorn/prefer-spread": "error",
+    // 古い `trimLeft` / `trimRight` を禁止し `trimStart` / `trimEnd` に統一
+    "unicorn/prefer-string-trim-start-end": "error",
+    // reduce でのオブジェクト組み立てを禁止し `Object.fromEntries` に統一
+    "unicorn/prefer-object-from-entries": "error",
+    // `s.slice(s.length - 2)` を禁止し負の添字 `s.slice(-2)` に統一
+    "unicorn/prefer-negative-index": "error",
+    // `x => Boolean(x)` のような包みを禁止し `Boolean` を直接渡す
+    "unicorn/prefer-native-coercion-functions": "error",
+    // 入口の `main().then()` や async の即時関数を禁止し、トップレベル await に統一
+    "unicorn/prefer-top-level-await": "error",
+    // コンストラクタでの固定値の代入を禁止しクラスフィールドに統一
+    "unicorn/prefer-class-fields": "error",
+    // 引数の再代入での既定値を禁止し、既定値引数に統一
+    "unicorn/prefer-default-parameters": "error",
+    // `dirname(fileURLToPath(import.meta.url))` を禁止し `import.meta.dirname` に統一
+    "unicorn/prefer-import-meta-properties": "error",
+    // 大小を選ぶ三項を禁止し `Math.min` / `Math.max` に統一
+    "unicorn/prefer-math-min-max": "error",
+    // 値を探すだけの `findIndex(x => x === v)` を禁止し `indexOf(v)` に統一
+    "unicorn/prefer-array-index-of": "error",
+    // `add` / `remove` の出し分けを禁止し `classList.toggle(name, on)` に統一
+    "unicorn/prefer-classlist-toggle": "error",
+    // `BigInt(1)` を禁止し `1n` に統一
+    "unicorn/prefer-bigint-literals": "error",
+    // import してそのまま export を禁止し `export … from` に統一
+    "unicorn/prefer-export-from": "error",
+    // 型を調べたあとの throw は `TypeError` にする
+    "unicorn/prefer-type-error": "error",
+    // `[].slice.call` のような借り方を禁止し `Array.prototype.slice.call` に統一
+    "unicorn/prefer-prototype-methods": "error",
+    // `require()` / `module.exports` を禁止し ES Modules に統一
+    "unicorn/prefer-module": "error",
+    "typescript/no-require-imports": "error",
+    // 廃止の `new Buffer()` を禁止
+    "unicorn/no-new-buffer": "error",
+    // 組み込みのクラスは `new` を付け、`String` / `Number` などは付けない
+    "unicorn/new-for-builtins": "error",
+    // static だけのクラスを禁止し、モジュールの関数に統一
+    "unicorn/no-static-only-class": "error",
+    // `const self = this` を禁止（アロー関数で足りる）
+    "unicorn/no-this-assignment": "error",
+    // `.flat(1)` の不要な 1 / 説明の無い深さを禁止
+    "unicorn/no-unnecessary-array-flat-depth": "error",
+    "unicorn/no-magic-array-flat-depth": "error",
+    // `slice(0, s.length)` / `splice(i, arr.length)` の不要な終わりを禁止
+    "unicorn/no-unnecessary-slice-end": "error",
+    "unicorn/no-unnecessary-array-splice-count": "error",
+    "unicorn/no-length-as-slice-end": "error",
+    // `new Set([])` / `new Map(undefined)` の不要な引数を禁止
+    "unicorn/no-useless-collection-argument": "error",
+    // `new Date(d.getTime())` を禁止し `new Date(d)` に統一
+    "unicorn/consistent-date-clone": "error",
+    // `[...(c ? a : '')]` のように型の違う空を混ぜるのを禁止
+    "unicorn/consistent-empty-array-spread": "error",
+    // `toFixed()` の桁数の書き忘れを禁止
+    "unicorn/require-number-to-fixed-digits-argument": "error",
+    // 文字コード名は `utf8` に統一（`UTF-8` / `utf-8` の揺れを無くす）
+    "unicorn/text-encoding-identifier-case": "error",
+    // `new URL('./a', base)` の `./` の揺れを無くす
+    "unicorn/relative-url-style": "error",
+    // 空の `with {}` を禁止
+    "unicorn/require-module-attributes": "error",
+    // map / filter の第 2 引数 thisArg を禁止（アロー関数で足りる）
+    "unicorn/no-array-method-this-argument": "error",
+    // Error の子クラスは name を付け、message を super に渡す
+    "unicorn/custom-error-definition": "error",
+    // Error の子クラスでの不要な `Error.captureStackTrace` を禁止
+    "unicorn/no-useless-error-capture-stack-trace": "error",
+    // 読みにくい即時関数・飛ばしの多い配列の分割代入を禁止
+    "unicorn/no-unreadable-iife": "error",
+    "unicorn/no-unreadable-array-destructuring": "error",
+    // default に落ちるだけの空の case を禁止
+    "unicorn/no-useless-switch-case": "error",
+    // `!a === b` を禁止（`a !== b` の書き間違い）
+    "unicorn/no-negation-in-equality-check": "error",
+    // `if (a) { if (b) {} }` を禁止し `if (a && b)` に統一
+    "unicorn/no-lonely-if": "error",
+    // `typeof x === 'undefined'` を禁止し `x === undefined` に統一
+    "unicorn/no-typeof-undefined": "error",
+    // JSON を往復させた深いコピーを禁止し `structuredClone` に統一
+    "unicorn/prefer-structured-clone": "error",
+    // `new Response(JSON.stringify(x))` を禁止し `Response.json(x)` に統一
+    "unicorn/prefer-response-static-json": "error",
+    // async 関数の中の `return Promise.resolve(x)` を禁止し `return x` に統一
+    "unicorn/no-useless-promise-resolve-reject": "error",
+    // `charCodeAt` / `fromCharCode` を禁止し、絵文字も壊さない `codePointAt` / `fromCodePoint` に統一
+    "unicorn/prefer-code-point": "error",
+    // `'\\d'` のような二重の \ を禁止し `String.raw` に統一
+    "unicorn/prefer-string-raw": "error",
+    // `join()` の区切りの省略を禁止（既定の `,` に頼らない）
+    "unicorn/require-array-join-separator": "error",
+    // `indexOf() < 0` などの揺れを禁止し `=== -1` に統一
+    "unicorn/consistent-existence-index-check": "error",
+    // `\xA9` を禁止し `\u00A9` に統一、エスケープの英字は大文字に
+    "unicorn/no-hex-escape": "error",
+    "unicorn/escape-case": "error",
+    // 数の表記をそろえる（`1.0` → `1`、桁の多い数は `1_000_000`）。16 進の大小（number-literal-case）は
+    // bun fmt が小文字に直すので入れない（上の説明）
+    "unicorn/no-zero-fractions": "error",
+    "unicorn/numeric-separators-style": "error",
+    // 続けての `push(a); push(b)` を禁止し `push(a, b)` に統一
+    "unicorn/prefer-single-call": "error",
+    // 作った直後の書き換えを禁止し、作るときに入れる
+    "unicorn/no-immediate-mutation": "error",
+    // 中身のあるオブジェクトを既定値引数にするのを禁止（分割代入の既定値にする）
+    "unicorn/no-object-as-default-parameter": "error",
+    // `setTimeout` と `AbortController` での時間切れを禁止し `AbortSignal.timeout()` に統一
+    "bun/prefer-timeout-signal": "error",
+    // catch の変数の `: unknown` を禁止（useUnknownInCatchVariables で既に unknown）
+    "bun/no-redundant-catch-type": "error",
+    // `s.split('x').length` で数えるのを禁止（配列を作るだけ無駄）
+    "bun/no-array-just-to-count": "error",
+    // `repeat(a - b)` の負の回数を禁止
+    "bun/no-negative-repeat-count": "error",
+
+    // ---- TypeScript の型の書き方 ----
+    // `{ a: 1 } as Foo` を禁止（形を確かめずに型を付けてしまう）。確かめたいときは `satisfies Foo`、
+    // `<Foo>x` の古い書き方も禁止
+    "typescript/consistent-type-assertions": [
+      "error",
+      { "assertionStyle": "as", "objectLiteralTypeAssertions": "never" }
+    ],
+    // `{ [k: string]: V }` を禁止し `Record<string, V>` に統一
+    "typescript/consistent-indexed-object-style": ["error", "record"],
+    // `const m: Map<K, V> = new Map()` を禁止し `new Map<K, V>()` に統一
+    "typescript/consistent-generic-constructors": "error",
+    // 型の中のメソッドは `f: () => void` の形に統一（`f(): void` は引数の型の検査が甘くなる）
+    "typescript/method-signature-style": ["error", "property"],
+    // 呼び出しだけの型 `{ (): void }` を禁止し `() => void` に統一
+    "typescript/prefer-function-type": "error",
+    // 添字だけ使う `for (let i…)` を禁止し `for…of` に統一
+    "typescript/prefer-for-of": "error",
+    // 古い `// tslint:disable` を禁止
+    "typescript/ban-tslint-comment": "error",
+    // 戻り値と型引数以外の `void` を禁止（`undefined` と書く）
+    "typescript/no-invalid-void-type": "error",
+    // `x! ?? y` を禁止
+    "typescript/no-non-null-asserted-nullish-coalescing": "error",
+    // Promise を Error 以外で reject するのを禁止
+    "typescript/prefer-promise-reject-errors": "error",
+    // constructor でしか代入しない private は readonly にする
+    "typescript/prefer-readonly": "error",
+    // `s[0] === 'a'` / `s.indexOf('a') === 0` を禁止し `startsWith` / `endsWith` に統一
+    "typescript/prefer-string-starts-ends-with": "error",
+    // `.catch((e) => …)` の e を unknown として扱わせる
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    // getter と setter の型の食い違いを禁止
+    "typescript/related-getter-setter-pairs": "error",
+    // 何もしない constructor・使わない private を禁止
+    "typescript/no-useless-constructor": "error",
+    "typescript/no-unused-private-class-members": "error",
+    // 中身が全部型の import は `import type { … }` に統一する。`import { type A }` のままだと
+    // verbatimModuleSyntax で `import {}` が残り、読む必要の無いモジュールを実行時に読む
+    "typescript/no-import-type-side-effects": "error",
+    // 決まった名前のキーは `obj.key` で読む（`obj['key']`は名前の決まっていないキーだけ。
+    // noPropertyAccessFromIndexSignature と対になる）
+    "typescript/dot-notation": "error",
+    // `void` を返す式を `=>` の値や条件に使うのを禁止（返り値があると読み違える）
+    "typescript/no-confusing-void-expression": ["error", { "ignoreArrowShorthand": true }],
+
+    // ---- import ----
+    // `import { default as a }` を禁止し `import a` に統一
+    "import/no-named-default": "error",
+    // `./a/../b` のような遠回りの import を禁止
+    "import/no-useless-path-segments": "error",
+    // Node の標準モジュールは `node:` を付ける（unicorn/prefer-node-protocol と同じ。import の側からも見る）
+    "import/enforce-node-protocol-usage": ["error", "always"],
+    // `@deprecated` の付いた名前の import を禁止（typescript/no-deprecated と対）
+    "import/no-deprecated": "error",
+    // package.json に書いていない依存の import を禁止（workspace の別パッケージも依存に書く）
+    "import/no-extraneous-dependencies": "error",
+
+    // ---- Promise ----
+    // 言語の仕様に無い Promise の静的メソッド（ライブラリの拡張）を禁止
+    "promise/spec-only": "error",
+    // `then(ok, ng)` の第 2 引数を禁止し `catch` に統一
+    "promise/prefer-catch": "error",
+
+    // ---- JSX（hono/jsx） ----
+    // `<button>` の type の書き忘れを禁止（form の中で勝手に送信になる）
+    "react/button-has-type": "error",
+    // checked だけで onChange / readOnly が無い input を禁止
+    "react/checked-requires-onchange-or-readonly": "error",
+    // rel の値の綴り間違いを禁止
+    "react/no-invalid-html-attribute": "error",
+    // `<p>` の中に `<div>` のような、HTML として入れられない入れ子を禁止
+    "bun/jsx-no-forbidden-nesting": "error",
+    // `React.useState` の名前空間呼びを禁止し名前で import
+    "bun/react-no-namespace-hooks": "error",
+    // 前の描画の state から作った値で set するのを禁止し `set(prev => …)` に統一
+    "bun/react-prefer-updater-function": "error"
+  },
+  "overrides": [
+    {
+      // **ファイル名は camelCase か PascalCase**（部品は PascalCase、それ以外は camelCase）。
+      // `*.d.ts` と設定ファイルは道具が決めた名前なので外す。
+      "files": ["**/*.ts", "**/*.tsx"],
+      "rules": {
+        "unicorn/filename-case": ["error", { "cases": { "camelCase": true, "pascalCase": true } }]
+      }
+    },
+    {
+      "files": ["**/*.d.ts", "*.config.ts", "**/*.config.ts", "knip.ts", ".syncpackrc.ts"],
+      "rules": { "unicorn/filename-case": "off" }
+    },
+    {
+      // **テストだけ緩めるルール。** テストは本物の API の代役を手で作るので、
+      // 「中身の無い関数」「await しない async」「狭い型への as」が代役の形として避けられない。
+      "files": ["tests/**", "packages/*/tests/**", "**/*.test.ts", "**/*.test.tsx"],
+      "rules": {
+        "require-await": "off",
+        "no-empty-function": "off",
+        "typescript/no-unsafe-type-assertion": "off",
+        "typescript/consistent-type-assertions": [
+          "error",
+          { "assertionStyle": "as", "objectLiteralTypeAssertions": "allow" }
+        ],
+        "unicorn/consistent-function-scoping": "off",
+        "node/no-sync": "off",
+        "react/only-export-components": "off"
+      }
+    },
+    {
+      // リポジトリのスクリプト（mise のタスク・ワークフローから `bun <file>.ts` で起こす。シェルの代わり。CLAUDE.md）。
+      // 端末で動く CLI と同じく、結果を標準出力に出し、終了コードで返してよい
+      "files": ["scripts/*.ts"],
+      "rules": {
+        "no-console": "off",
+        "unicorn/no-process-exit": "off"
+      }
+    }
+  ]
+}

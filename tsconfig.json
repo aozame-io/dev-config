@@ -1,0 +1,5 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "@aozame/dev-config/tsconfig.json",
+  "include": ["packages", "scripts", "tests", "*.ts", ".syncpackrc.ts"]
+}

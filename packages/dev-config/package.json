@@ -1,0 +1,101 @@
+{
+  "name": "@aozame/dev-config",
+  "version": "0.1.0",
+  "description": "The settings shared by the repositories of aozame-io, for oxlint, oxfmt, Bun, TypeScript, Stylelint, markdownlint, knip, syncpack, gitleaks and lefthook.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://github.com/aozame-io/dev-config#readme",
+  "bugs": "https://github.com/aozame-io/dev-config/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aozame-io/dev-config.git",
+    "directory": "packages/dev-config"
+  },
+  "exports": {
+    "./oxlint.json": "./oxlint.json",
+    "./tsconfig.json": "./tsconfig.json",
+    "./oxfmt": {
+      "types": "./oxfmt.d.ts",
+      "default": "./oxfmt.js"
+    },
+    "./stylelint": {
+      "types": "./stylelint.d.ts",
+      "default": "./stylelint.js"
+    },
+    "./markdownlint": {
+      "types": "./markdownlint.d.ts",
+      "default": "./markdownlint.js"
+    },
+    "./knip": {
+      "types": "./knip.d.ts",
+      "default": "./knip.js"
+    },
+    "./syncpack": {
+      "types": "./syncpack.d.ts",
+      "default": "./syncpack.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "oxlint.json",
+    "tsconfig.json",
+    "gitleaks.toml",
+    "lefthook.yml",
+    "hook-env.sh",
+    "oxfmt.js",
+    "oxfmt.d.ts",
+    "stylelint.js",
+    "stylelint.d.ts",
+    "markdownlint.js",
+    "markdownlint.d.ts",
+    "knip.js",
+    "knip.d.ts",
+    "syncpack.js",
+    "syncpack.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "peerDependencies": {
+    "@types/bun": ">=1.5",
+    "knip": ">=6",
+    "lefthook": ">=2",
+    "markdownlint-cli2": ">=0.25",
+    "stylelint": ">=18",
+    "stylelint-config-recess-order": ">=7",
+    "stylelint-config-standard": ">=41",
+    "syncpack": ">=15"
+  },
+  "peerDependenciesMeta": {
+    "@types/bun": {
+      "optional": true
+    },
+    "knip": {
+      "optional": true
+    },
+    "lefthook": {
+      "optional": true
+    },
+    "markdownlint-cli2": {
+      "optional": true
+    },
+    "stylelint": {
+      "optional": true
+    },
+    "stylelint-config-recess-order": {
+      "optional": true
+    },
+    "stylelint-config-standard": {
+      "optional": true
+    },
+    "syncpack": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "stylelint": "18.2.0",
+    "syncpack": "15.6.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

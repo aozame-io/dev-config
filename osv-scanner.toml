@@ -1,0 +1,9 @@
+# 依存の既知の脆弱性を調べる osv-scanner の設定（`mise run audit`）。
+#
+# 直せない脆弱性を黙らせるときだけ、ここに [[IgnoredVulns]] を足す。
+# 先に package.json の `overrides` で直せないかを試すこと。足すときは id と、
+# なぜ実害が無いのか・何を待っているのかを reason に必ず書く。例:
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# reason = "開発時だけ使う CLI が引く経路で、npm に出すパッケージには入らない。上流の修正待ち"

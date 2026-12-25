@@ -1,0 +1,25 @@
+# エディタ側の既定。値は packages/dev-config/oxfmt.js に合わせてあるので、
+# エディタの自動整形とフォーマッタの結果が食い違わない。整形の正は `mise run fmt`。
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+max_line_length = 100
+
+# 行末の空白 2 つが改行の意味を持つため、削らせない
+[*.md]
+trim_trailing_whitespace = false
+
+# rustfmt の既定
+[*.rs]
+indent_size = 4
+
+# 生成物には触らせない
+[bun.lock]
+insert_final_newline = false
+trim_trailing_whitespace = false

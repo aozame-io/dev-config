@@ -1,0 +1,3 @@
+# 改行は LF にそろえる（Windows で clone しても sh で読むフックの rc が動くように）
+* text=auto eol=lf
+
