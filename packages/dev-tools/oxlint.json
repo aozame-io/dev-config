@@ -23,9 +23,9 @@
   },
   "options": {
     // 型情報ルールを有効にする。**これを消すと no-floating-promises などが黙って無効になる**。
-    "typeAware": true,
-    // 効いていない `oxlint-disable` コメントを検出する（ルールを直したあとの消し忘れを溜めない）。
-    "reportUnusedDisableDirectives": "error"
+    "typeAware": true
+    // reportUnusedDisableDirectives はここに書いても効かない（extends で引き継がれず、何も言わない）。
+    // 使う側の .oxlintrc.json に書く（README.md）
   },
   "env": {
     "browser": true,
