@@ -21,6 +21,8 @@ const MARKDOWN = /\.mdx?$/u;
 const LINK = /\]\((?<spec>\.{0,2}\/?[^)\s#?]+)(?=[)#?\s])/gu;
 
 export type Moves = Map<string, string>;
+/** 語尾を省いたパスに合うファイルの語尾。無ければ undefined */
+type SuffixOf = (base: string) => string | undefined;
 /** 別名の頭 → 指しているフォルダ（`{ '#internal/': 'src/' }`） */
 export type Aliases = Readonly<Record<string, string>>;
 
@@ -40,7 +42,7 @@ function oldTarget(
   spec: string,
   from: string,
   aliases: Aliases,
-  exists: (file: string) => boolean,
+  suffixOf: SuffixOf,
 ): { file: string; suffix: string } | undefined {
   const alias = aliasOf(spec, aliases);
   const base =
@@ -48,7 +50,7 @@ function oldTarget(
       ? normalize(join(dirname(from), spec))
       : join(alias[1], spec.slice(alias[0].length));
   if (base.startsWith('..')) return undefined;
-  const suffix = SUFFIXES.find((one) => exists(base + one));
+  const suffix = suffixOf(base);
   return suffix === undefined ? undefined : { file: base + suffix, suffix };
 }
 
@@ -78,14 +80,14 @@ function rewriteSpecs(
   oldFile: string,
   moves: Moves,
   aliases: Aliases,
-  exists: (file: string) => boolean,
+  suffixOf: SuffixOf,
 ): string {
   const newFile = moves.get(oldFile) ?? oldFile;
   let out = '';
   let end = 0;
   text.matchAll(pattern).forEach((match) => {
     const spec = match.groups?.['spec'] ?? '';
-    const target = oldTarget(spec, oldFile, aliases, exists);
+    const target = oldTarget(spec, oldFile, aliases, suffixOf);
     const moved = target === undefined ? undefined : moves.get(target.file);
     // 動かしていないファイルどうしは触らない。別名は、行き先が動いたときだけ変わる
     const stays =
@@ -115,7 +117,8 @@ function rewritePaths(text: string, moves: Moves): string {
 }
 
 /**
- * 動かしたあとの中身。`files` は動かす前の場所 → 中身（文字で読めるファイルだけ）、`tracked` はリポジトリの全ファイル。
+ * 動かしたあとの中身。`files` は動かす前の場所 → 中身（文字で読めるファイルだけ）、`tracked` は git が持つ全ファイル。
+ * `onDisk` は、git が無視しているもの（`vendor/` など）も含めて、そのファイルが今あるか。動かしたファイルからの import を直すのに要る。
  * 返すのは、中身が変わったファイルだけ（動かす前の場所 → 新しい中身）。
  */
 export function rewriteAll(
@@ -123,14 +126,17 @@ export function rewriteAll(
   tracked: Set<string>,
   moves: Moves,
   aliases: Aliases = {},
+  onDisk: (file: string) => boolean = () => false,
 ): Map<string, string> {
-  const exists = (file: string): boolean => tracked.has(file);
+  // git が持つものを先に見る。同じ名前で作り出したファイル（ビルドの結果など）を、元のファイルと取り違えない
+  const suffixOf: SuffixOf = (base) =>
+    SUFFIXES.find((one) => tracked.has(base + one)) ?? SUFFIXES.find((one) => onDisk(base + one));
   const pattern = literal(aliases);
   const changed = new Map<string, string>();
   files.forEach((text, file) => {
     let next = text;
-    if (CODE.test(file)) next = rewriteSpecs(next, pattern, file, moves, aliases, exists);
-    if (MARKDOWN.test(file)) next = rewriteSpecs(next, LINK, file, moves, aliases, exists);
+    if (CODE.test(file)) next = rewriteSpecs(next, pattern, file, moves, aliases, suffixOf);
+    if (MARKDOWN.test(file)) next = rewriteSpecs(next, LINK, file, moves, aliases, suffixOf);
     next = rewritePaths(next, moves);
     if (next !== text) changed.set(file, next);
   });

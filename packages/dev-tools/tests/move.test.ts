@@ -128,6 +128,23 @@ test('git の中で動かし、except のファイルは書き直さない', asy
   expect(await Bun.$`git ls-files src`.cwd(root).text()).toBe('src/a.ts\nsrc/deep/b.ts\n');
 });
 
+test('git が無視しているファイルへの import も、動かした所から見た形に直す', async () => {
+  const root = await project({
+    '.gitignore': 'vendor/\nsrc/shape.js\n',
+    'vendor/lib.js': 'export {};\n',
+    'src/shape.ts': 'export {};\n',
+    'src/shape.js': 'export {};\n',
+    'src/a.ts':
+      "import '../vendor/lib.js';\nimport '../vendor/lib';\nimport './shape';\nimport '../vendor';\nimport '../vendor/nope';\n",
+  });
+  await Bun.$`git init -q && git add .`.cwd(root);
+  expect(await move(root, ['src/a.ts', 'src/deep/a.ts', 'src/shape.ts', 'src/form.ts'])).toBe(0);
+  // フォルダだけの指定と、どこにも無いものは、行き先が分からないのでそのまま残る
+  expect(await text(root, 'src/deep/a.ts')).toBe(
+    "import '../../vendor/lib.js';\nimport '../../vendor/lib';\nimport '../form';\nimport '../vendor';\nimport '../vendor/nope';\n",
+  );
+});
+
 test('--dry は何も変えず、--map は表で動かす。数の合わない指定は断る', async () => {
   const root = await repository();
   expect(await move(root, ['--map', 'map.json', '--dry'])).toBe(0);
