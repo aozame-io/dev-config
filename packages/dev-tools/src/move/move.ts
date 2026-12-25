@@ -5,6 +5,7 @@
  * `--map <file.json>` なら、`{ "今の場所": "新しい場所" }` の表でまとめて動かす。`--dry` は、動かさずに数だけ出す。
  * 直せないもの（glob や、組み立てて作るパス）は、あとの整形と検査で見つける。
  */
+import { existsSync, statSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -67,7 +68,12 @@ export async function move(root: string, args: string[], config: Move = {}): Pro
         if (await source.exists()) files.set(file, await source.text());
       }),
   );
-  const changed = rewriteAll(files, tracked, moves, config.aliases);
+  const onDisk = (file: string): boolean => {
+    const path = join(root, file);
+    // oxlint-disable-next-line node/no-sync -- 文字の置き換えの中から、1 つずつ確かめる
+    return existsSync(path) && statSync(path).isFile();
+  };
+  const changed = rewriteAll(files, tracked, moves, config.aliases, onDisk);
 
   console.log(`動かす: ${String(moves.size)} ファイル、書き直す: ${String(changed.size)} ファイル`);
   if (values.dry) return 0;
