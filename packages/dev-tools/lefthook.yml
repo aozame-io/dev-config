@@ -2,7 +2,7 @@
 # 中身は mise のタスクを呼ぶだけなので、使う側の mise.toml に secrets:staged・lint:staged・check:push が要る。
 
 # 各ジョブの前に読む sh。GUI のクライアントからでも mise が見つかるよう PATH を足し、無ければ止める
-rc: node_modules/@aozame/dev-config/hook-env.sh
+rc: node_modules/@aozame/dev-tools/hook-env.sh
 
 # 出力は結果と失敗したジョブだけにする（成功したジョブのログは出さない）
 output:
