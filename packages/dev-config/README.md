@@ -1,7 +1,7 @@
 # @aozame/dev-config
 
 The settings shared by the repositories of [aozame-io](https://github.com/aozame-io): lint, format, types, CSS,
-Markdown, unused code, dependency versions, secrets and git hooks.
+Markdown, unused code, dependency versions, secrets, git hooks and Rust.
 
 The package holds settings only. Install the tools yourself; they are optional peer dependencies, so a repository
 takes only the ones it uses.
@@ -107,8 +107,37 @@ extends:
   - node_modules/@aozame/dev-config/lefthook.yml
 ```
 
+### rustfmt
+
+`rustfmt.toml` cannot read another file, so there is none in your repository; name the shared one in the command.
+Passing the files finds those that no `mod` leads to, which `cargo fmt` skips.
+
+```sh
+rustfmt --check --config-path node_modules/@aozame/dev-config/rustfmt.toml $(git ls-files '*.rs')
+```
+
+### clippy
+
+`clippy.toml` cannot turn lints on or off, so they are given as arguments. Run it once for each Cargo workspace.
+
+```sh
+xargs cargo clippy --workspace --all-targets --all-features --locked -- < node_modules/@aozame/dev-config/clippy.args
+```
+
+| Denied                                    | What it is for                                                          |
+| ----------------------------------------- | ----------------------------------------------------------------------- |
+| `warnings`                                | one warning fails the check, as with the other tools                    |
+| `clippy::pedantic`                        | stricter than the defaults, such as numbers cut off by `as`             |
+| `clippy::undocumented_unsafe_blocks`      | every `unsafe` block says why it is safe, in `// SAFETY:`               |
+| `clippy::allow_attributes`                | `#[expect]` instead of `#[allow]`: it warns once it is no longer needed |
+| `clippy::allow_attributes_without_reason` | an exception says why: `#[expect(clippy::…, reason = "…")]`             |
+
+Keep to `xargs`. Two other ways can pass without checking anything: after `-- @clippy.args` cargo does not notice that
+the file has changed, and lints in the `rustflags` of a cargo config are dropped when `RUSTFLAGS` is set.
+
 ## Not shared
 
-- `.editorconfig` and `rustfmt.toml` have no way to read another file
+- `.editorconfig` has no way to read another file
+- `rust-toolchain.toml` is read by rustup only from your own folders, and each repository moves to a new Rust by itself
 - `mise.toml` installs Bun, and Bun installs this package, so its tool versions cannot come from here
 - `osv-scanner.toml` lists only what one repository ignores

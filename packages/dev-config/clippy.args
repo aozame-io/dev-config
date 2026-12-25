@@ -1,0 +1,5 @@
+--deny=warnings
+--deny=clippy::pedantic
+--deny=clippy::undocumented_unsafe_blocks
+--deny=clippy::allow_attributes
+--deny=clippy::allow_attributes_without_reason
