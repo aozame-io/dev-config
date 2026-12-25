@@ -41,9 +41,28 @@ too.
 for (const point of points) draw(point);
 ```
 
-An `await` in the loop needs `no-await-in-loop` in the same comment. The two rules behind this are
+An `await` in the loop is reported on its own line, so it needs its own comment:
+
+```ts
+// oxlint-disable-next-line no-restricted-syntax -- stops at the first that answers
+for (const server of servers) {
+  // oxlint-disable-next-line no-await-in-loop -- one at a time, see above
+  if (await answers(server)) return server;
+}
+```
+
+The two rules behind the ban on loops are
 `no-restricted-syntax` and `bun/no-restricted-text`; setting either in your repository replaces the shared options
 instead of adding to them.
+
+Relative imports are written without an extension, because Bun resolves them. Code that Node runs as it is needs the
+extension; turn that rule off for its folder only:
+
+```json
+{
+  "overrides": [{ "files": ["packages/cli/**"], "rules": { "no-restricted-imports": "off" } }]
+}
+```
 
 ### oxfmt (`bun fmt`)
 
@@ -91,7 +110,9 @@ export default { globs: ['**/*.md'], gitignore: true, config };
 
 ### knip
 
-`knip.ts`. Entries differ in every repository, so little is shared.
+`knip.ts`. All that is shared is that `bun lint` is not a missing command. Leave it out if your `package.json` has a
+script named `lint`, or if nothing runs `bun lint`: knip then has nothing to ignore, and says so, which is an error
+under `--treat-config-hints-as-errors`.
 
 ```ts
 import shared from '@aozame/dev-tools/knip';
