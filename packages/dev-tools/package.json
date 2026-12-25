@@ -1,7 +1,7 @@
 {
   "name": "@aozame/dev-tools",
   "version": "0.1.0",
-  "description": "The settings shared by the repositories of aozame-io, for oxlint, oxfmt, Bun, TypeScript, Stylelint, markdownlint, knip, syncpack, gitleaks and lefthook.",
+  "description": "The settings shared by the repositories of aozame-io, for oxlint, oxfmt, Bun, TypeScript, Stylelint, markdownlint, knip, syncpack, gitleaks, lefthook, rustfmt and clippy.",
   "type": "module",
   "license": "MIT",
   "homepage": "https://github.com/aozame-io/dev-tools#readme",
@@ -42,6 +42,8 @@
     "gitleaks.toml",
     "lefthook.yml",
     "hook-env.sh",
+    "rustfmt.toml",
+    "clippy.args",
     "oxfmt.js",
     "oxfmt.d.ts",
     "stylelint.js",

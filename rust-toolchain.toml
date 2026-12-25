@@ -1,0 +1,6 @@
+# Rust の設定（rustfmt.toml・clippy.args）の試験が使う版。このリポジトリに Rust のコードは無い。
+# 版は必ず明示で書く（`stable` を置かない）。新しい版は clippy の決まりが増えるので、上げるときは手で上げる
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
