@@ -1,6 +1,8 @@
 # リリース（npm への公開）
 
-マージしただけでは何も公開されない。公開するのは、人が Actions の **Release** を、**publish** にチェックを入れて起動したときだけ（`.github/workflows/release.yml`。中身は `scripts/release.ts`）。チェックを入れずに起動すると、公開できるかを見るだけの練習になる。
+版を上げて main に入れると、main の CI が通ったあとに GitHub Actions の **Release** が自動で動く（`.github/workflows/release.yml`。中身は `scripts/release.ts`）。CI が通ったその commit を npm に公開し、タグ `v<版>` と GitHub のリリースを作る。途中に人の承認は無いので、**版を上げる PR のマージが公開の合図になる**。
+
+版が変わっていない push では何も公開しない。CI が落ちた commit では動かない。
 
 版は soroe などとそろえない。このパッケージだけの番号で上げる。
 
@@ -9,10 +11,10 @@
 
 ## 毎回
 
-1. `packages/dev-tools/package.json` の `version` を上げる PR を入れる
-2. main の CI が通ったら、Actions → Release → Run workflow で **publish** にチェックを入れて起動する
+1. `mise run release:version patch`（または `minor`）で版を上げる。`packages/dev-tools/package.json` と `bun.lock` が変わる
+2. PR を出して main に入れる
 
-npm に出る前に落ちたら、直して起動し直す。npm には出たのにタグが無いときは、落ちたジョブだけを Actions の画面から動かし直す。
+途中で落ちたら、原因を直して、Actions → Release → Run workflow で起動し直す。もう済んだところは飛ばし、足りないもの（npm への公開、タグ、リリース）だけを行う。
 
 ## 最初の 1 回だけ
 
@@ -30,11 +32,11 @@ Trusted Publishing（トークンを置かない公開）は、npm にもうあ�
    npx npm@latest publish "$d" --access public --tag latest
    ```
 
-2. GitHub Actions からの公開を登録する。**2 日以内に 1 回公開に成功しないと失効する**
+2. GitHub の Settings → Environments で `npm` を作り、**Deployment branches and tags** を `main` だけにする。Required reviewers は付けない（付けると毎回承認待ちで止まる）
+3. GitHub Actions からの公開を登録する。**2 日以内に 1 回公開に成功しないと失効する**
 
    ```sh
    npx npm@latest trust github @aozame/dev-tools --file release.yml --repo aozame-io/dev-tools --env npm --allow-publish
    ```
 
-3. GitHub の Settings → Environments で `npm` を作り、**Required reviewers** に自分を入れ、**Deployment branches and tags** を `main` だけにする
 4. 最初の公開が済んだら、<https://www.npmjs.com/package/@aozame/dev-tools/access> の Publishing access を **Require two-factor authentication and disallow tokens** にする
