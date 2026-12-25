@@ -31,8 +31,9 @@ shfmt = "3.15.0"
 arbitre = "3.1.0"
 
 [hooks]
+# SKIP_DEPS があれば飛ばす（Release は依存を使わない）。
 # CI では --frozen-lockfile を足す（素の bun install は、食い違った bun.lock を黙って書き換える）
-postinstall = "bun install{% if env.CI is defined %} --frozen-lockfile{% endif %} && bunx --bun lefthook install"
+postinstall = "{% if env.SKIP_DEPS is defined %}true{% else %}bun install{% if env.CI is defined %} --frozen-lockfile{% endif %} && bunx --bun lefthook install{% endif %}"
 
 [tasks.setup]
 description = "ツールと依存関係をインストールする（各タスクから自動で呼ばれる）"
@@ -112,6 +113,14 @@ run = "bun packages/dev-tools/src/cli.ts architecture"
 description = "単体テスト（カバレッジつき。ファイルごとに 90% 未満なら落とす）と、npm に出す形に固めて別のプロジェクトで動かす試験"
 depends = ["setup", "build"]
 run = ["bun test --coverage", "bun packages/dev-tools/src/cli.ts coverage"]
+
+[tasks."release:version"]
+description = "版を上げる（引数は patch・minor・x.y.z など）。main に入れると Release が npm に出す（docs/RELEASE.md）"
+depends = ["setup"]
+dir = "packages/dev-tools"
+# bun.lock も版を持っているので書き直す（食い違うと CI の --frozen-lockfile が落とす）
+usage = 'arg "<how>" help="patch・minor・x.y.z など"'
+run = 'npm version --no-git-tag-version --ignore-scripts --no-workspaces-update "$usage_how" && bun install'
 
 [tasks.audit]
 description = "依存に既知の脆弱性が無いか（ネットワークが要る）"
