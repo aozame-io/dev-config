@@ -1,3 +1,3 @@
-import config from '@aozame/dev-config/markdownlint';
+import config from '@aozame/dev-tools/markdownlint';
 
 export default { globs: ['**/*.md'], gitignore: true, config };

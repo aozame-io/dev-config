@@ -11,7 +11,7 @@
 
 ## 毎回
 
-1. `mise run release:version patch`（または `minor`）で版を上げる。`packages/dev-config/package.json` と `bun.lock` が変わる
+1. `mise run release:version patch`（または `minor`）で版を上げる。`packages/dev-tools/package.json` と `bun.lock` が変わる
 2. PR を出して main に入れる
 
 途中で落ちたら、原因を直して、Actions → Release → Run workflow で起動し直す。もう済んだところは飛ばし、足りないもの（npm への公開、タグ、リリース）だけを行う。
@@ -28,7 +28,7 @@ Trusted Publishing（トークンを置かない公開）は、npm にもうあ�
 
    ```sh
    d=$(mktemp -d)
-   echo '{"name":"@aozame/dev-config","version":"0.0.0-placeholder.0","license":"MIT","repository":"github:aozame-io/dev-config"}' > "$d/package.json"
+   echo '{"name":"@aozame/dev-tools","version":"0.0.0-placeholder.0","license":"MIT","repository":"github:aozame-io/dev-tools"}' > "$d/package.json"
    npx npm@latest publish "$d" --access public --tag latest
    ```
 
@@ -36,7 +36,7 @@ Trusted Publishing（トークンを置かない公開）は、npm にもうあ�
 3. GitHub Actions からの公開を登録する。**2 日以内に 1 回公開に成功しないと失効する**
 
    ```sh
-   npx npm@latest trust github @aozame/dev-config --file release.yml --repo aozame-io/dev-config --env npm --allow-publish
+   npx npm@latest trust github @aozame/dev-tools --file release.yml --repo aozame-io/dev-tools --env npm --allow-publish
    ```
 
-4. 最初の公開が済んだら、<https://www.npmjs.com/package/@aozame/dev-config/access> の Publishing access を **Require two-factor authentication and disallow tokens** にする
+4. 最初の公開が済んだら、<https://www.npmjs.com/package/@aozame/dev-tools/access> の Publishing access を **Require two-factor authentication and disallow tokens** にする

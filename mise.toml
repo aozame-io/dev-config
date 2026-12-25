@@ -21,7 +21,7 @@ osv-scanner = "2.8.0"
 # TOML の整形と検査（mise.toml・bunfig.toml など。Bun の fmt/lint は TOML を読まない）
 tombi = "1.12.1"
 # シェルの検査と整形。スクリプトは Bun の TypeScript で書くので（CLAUDE.md）、残るのは bun より先に動く
-# .claude/hooks/session-start.sh と、lefthook の rc（packages/dev-config/hook-env.sh）だけ。字下げなどは .editorconfig に従う
+# .claude/hooks/session-start.sh と、lefthook の rc（packages/dev-tools/hook-env.sh）だけ。字下げなどは .editorconfig に従う
 shellcheck = "0.12.0"
 shfmt = "3.15.0"
 # GitHub Actions のワークフローの危ない書き方を見つける（lint:actions タスク）
@@ -107,7 +107,7 @@ run = "bun test tests"
 [tasks."release:version"]
 description = "版を上げる（引数は patch・minor・x.y.z など）。main に入れると Release が npm に出す（docs/RELEASE.md）"
 depends = ["setup"]
-dir = "packages/dev-config"
+dir = "packages/dev-tools"
 # bun.lock も版を持っているので書き直す（食い違うと CI の --frozen-lockfile が落とす）
 usage = 'arg "<how>" help="patch・minor・x.y.z など"'
 run = 'npm version --no-git-tag-version --ignore-scripts --no-workspaces-update "$usage_how" && bun install'

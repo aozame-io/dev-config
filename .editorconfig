@@ -1,4 +1,4 @@
-# エディタ側の既定。値は packages/dev-config/oxfmt.js に合わせてあるので、
+# エディタ側の既定。値は packages/dev-tools/oxfmt.js に合わせてあるので、
 # エディタの自動整形とフォーマッタの結果が食い違わない。整形の正は `mise run fmt`。
 root = true
 

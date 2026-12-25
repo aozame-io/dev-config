@@ -1,5 +1,5 @@
 # 版を上げて main に入れ、その commit の CI が通ったら、npm に公開して、タグと GitHub のリリースを作る（docs/RELEASE.md）。
-# 版の元は packages/dev-config/package.json の version。版が変わっていなければ何も公開しない。中身は scripts/release.ts。
+# 版の元は packages/dev-tools/package.json の version。版が変わっていなければ何も公開しない。中身は scripts/release.ts。
 #
 # main への push の CI（ci.yml）が終わったら動く（workflow_run）。公開するのは CI が通った commit そのもので、
 # その後に main へ入った commit ではない。落ちたときは Actions の画面から手で起動し直せる（足りない分だけを行う）。
@@ -72,7 +72,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: npm
-      url: https://www.npmjs.com/package/@aozame/dev-config/v/${{ needs.version.outputs.version }}
+      url: https://www.npmjs.com/package/@aozame/dev-tools/v/${{ needs.version.outputs.version }}
     permissions:
       contents: read
       # Trusted Publishing と provenance（来歴の証明）に使う OIDC トークン
