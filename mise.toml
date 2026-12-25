@@ -99,10 +99,20 @@ description = "型チェック"
 depends = ["setup"]
 run = "bun check --no-script -p ."
 
-[tasks.test]
-description = "npm に出す形に固めて別のプロジェクトに置き、道具が本当に設定を読むか試す"
+[tasks.build]
+description = "packages/dev-tools の dist/（JS と型の宣言）を作る"
 depends = ["setup"]
-run = "bun test tests"
+run = "bun scripts/build.ts"
+
+[tasks."lint:arch"]
+description = "構成の決まり（dev-tools.config.ts）。自分の dev-tools で見る"
+depends = ["setup"]
+run = "bun packages/dev-tools/src/cli.ts architecture"
+
+[tasks.test]
+description = "単体テスト（カバレッジつき。ファイルごとに 90% 未満なら落とす）と、npm に出す形に固めて別のプロジェクトで動かす試験"
+depends = ["setup", "build"]
+run = ["bun test --coverage", "bun packages/dev-tools/src/cli.ts coverage"]
 
 [tasks."release:version"]
 description = "版を上げる（引数は patch・minor・x.y.z など）。main に入れると Release が npm に出す（docs/RELEASE.md）"
@@ -134,6 +144,7 @@ depends = [
   "lint:deps",
   "lint:unused",
   "lint:actions",
+  "lint:arch",
   "typecheck",
   "test",
 ]

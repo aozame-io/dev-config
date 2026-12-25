@@ -5,7 +5,7 @@
  *   publish  … npm に出す
  *   release  … タグと GitHub のリリースを作る（もうあれば何もしない）
  *
- * 依存のパッケージは使わない（release.yml は bun install をしない）。
+ * 依存のパッケージは使わない（release.yml の、公開できるジョブは bun install をしない）。
  */
 import { appendFile } from 'node:fs/promises';
 
@@ -61,6 +61,9 @@ async function plan(): Promise<void> {
 }
 
 async function publish(): Promise<void> {
+  // dist/ が無くても npm は断らず、コマンドの抜けたものが出てしまう
+  if (!(await Bun.file('packages/dev-tools/dist/cli.js').exists()))
+    throw new Error('dist/ が無い。先に mise run build');
   // プレリリースは next などの名前で出す。何も付けないと npm が断る
   await Bun.$`npm publish ./packages/dev-tools --access public --ignore-scripts --tag ${prerelease ?? 'latest'}`;
 }

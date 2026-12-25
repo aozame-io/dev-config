@@ -1,10 +1,15 @@
 # @aozame/dev-tools
 
-The settings shared by the repositories of [aozame-io](https://github.com/aozame-io): lint, format, types, CSS,
-Markdown, unused code, dependency versions, secrets, git hooks and Rust.
+What the repositories of [aozame-io](https://github.com/aozame-io) share for development, in two parts:
 
-The package holds settings only. Install the tools yourself; they are optional peer dependencies, so a repository
-takes only the ones it uses.
+- [Settings](#settings) for lint, format, types, CSS, Markdown, unused code, dependency versions, secrets, git hooks and
+  Rust
+- [Checks and tools](#checks-and-tools) that find what those tools do not. The rules are here; the values (token names,
+  layers, folders, limits) stay in your repository
+
+Install the tools that the settings are for yourself; they are optional peer dependencies, so a repository takes only
+the ones it uses. The settings need nothing else. The `dev-tools` commands need [Bun](https://bun.com) 1.5 or later, and
+their messages are in Japanese.
 
 ```sh
 bun add --dev @aozame/dev-tools
@@ -149,6 +154,174 @@ xargs cargo clippy --workspace --all-targets --all-features --locked -- < node_m
 
 Keep to `xargs`. Two other ways can pass without checking anything: after `-- @clippy.args` cargo does not notice that
 the file has changed, and lints in the `rustflags` of a cargo config are dropped when `RUSTFLAGS` is set.
+
+## Checks and tools
+
+|                                                       | What it finds                                                                     |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [`dev-tools architecture`](#architecture)             | imports in the wrong direction, cycles, files in the wrong place, crowded folders |
+| [`dev-tools coverage`](#coverage)                     | files below the minimum, and files that no test loads                             |
+| [`dev-tools css-modules`](#css-modules)               | class names that do not exist, and classes that nothing reads                     |
+| [`dev-tools rust`](#rust)                             | format, clippy and tests of all Rust code; does nothing without Rust              |
+| [`@aozame/dev-tools/token-rules`](#token-rules)       | raw values where a design token belongs, unknown tokens, left and right           |
+| [`@aozame/dev-tools/markdown-links`](#markdown-links) | relative links to files and headings that are not there                           |
+| [`dev-tools move`](#move)                             | (a tool) moves files and rewrites what points at them                             |
+| [`dev-tools retry`](#retry)                           | (a tool) runs a command with a time limit, and again when it fails                |
+
+The commands read `dev-tools.config.ts` in the folder where they run. A name that is not known is an error, so a
+misspelled rule does not switch itself off.
+
+```ts
+import type { DevToolsConfig } from '@aozame/dev-tools';
+
+export default {
+  architecture: { code: ['src/**/*.ts'], cycles: true },
+  coverage: { files: ['src/**/*.ts'] },
+} satisfies DevToolsConfig;
+```
+
+### architecture
+
+Follows the imports between your files. All paths are globs from the root. Leave out what you do not need.
+
+```ts
+architecture: {
+  // The code to look at. Leave out tests and examples, which may read anything
+  code: ['src/**/*.{ts,tsx}', 'packages/*/src/**/*.ts'],
+  // Shown when a rule is broken
+  doc: 'docs/ARCHITECTURE.md',
+  // Nothing that these files reach may use node:*, bun or Bun.*
+  browser: { roots: ['src/client/**'] },
+  cycles: true,
+  // A direction that is not allowed. exceptFrom, exceptTo, fromServer and allowSpec make it narrower
+  forbidden: [
+    {
+      name: 'core-addons',
+      why: 'The core reads an addon only through its shared.ts',
+      from: ['src/core/**'],
+      to: ['src/addons/**'],
+      exceptTo: ['src/addons/*/shared.ts'],
+    },
+  ],
+  // The other way round: nothing but these files and packages. Type imports count too, unless types: false
+  only: [
+    {
+      name: 'parser',
+      why: 'It is used outside of this app, so it knows nothing of the rest',
+      from: ['src/parser/**'],
+      files: ['src/parser/**'],
+      packages: ['node:*'],
+    },
+  ],
+  // A folder of src/ imports only the folders before it
+  layers: [{ base: 'src', order: ['base', 'parser', 'client', 'server'] }],
+  // How many files a folder may hold, not counting the folders in it
+  folders: [{ files: ['src/**/*'], base: ['src', 'src/**'], max: 40 }],
+  places: [{ files: ['tests/*.test.ts'], why: 'Put it into the folder of its topic' }],
+},
+```
+
+Every rule takes `known`, a list of what breaks it today (`over` for `folders`). Write the first run into it, and the
+rule stops anything new from the first day. An entry that is no longer broken is an error, so the list only gets shorter.
+
+### coverage
+
+`bun test --coverage` counts only the files that a test loads. This lists all of yours, and fails when one is missing
+from `coverage/lcov.info` or below the minimum. Set `coverageReporter = ["text", "lcov"]` in `bunfig.toml`.
+
+```ts
+coverage: {
+  files: ['src/**/*.{ts,tsx}'],
+  except: ['src/cli.ts'], // runs in another process
+  min: 0.9, // lines and functions, for each file (default)
+},
+```
+
+### css-modules
+
+```ts
+cssModules: { styles: ['src/**/*.module.css'], code: ['src/**/*.{ts,tsx}'] },
+```
+
+It sees `s['name']`, `s.name` and the start of ``s[`is-${tone}`]``. A class read in any other way counts as unused.
+
+### rust
+
+`dev-tools rust <fmt | fmt:check | lint | test>`. It uses the shared [`clippy.args`](#clippy),
+and the shared [`rustfmt.toml`](#rustfmt) unless your root has its own. Works without settings.
+
+```ts
+rust: {
+  lints: ['clippy::unwrap_used'], // on top of the ones that are always on
+  // Crates that need something of the system. Without it they are left to CI, where they are never skipped
+  needs: [
+    {
+      manifests: ['crates/tls/Cargo.toml'],
+      platform: 'linux',
+      command: ['pkg-config', '--exists', 'openssl'],
+      why: 'libssl-dev が無い',
+    },
+  ],
+},
+```
+
+### token-rules
+
+Stylelint rules, in `stylelint.config.ts`; they can stand next to the [shared settings](#stylelint). The tokens come from the CSS that declares them, such as the one your design system ships.
+
+```ts
+import { fileURLToPath } from 'node:url';
+
+import tokenRules from '@aozame/dev-tools/token-rules';
+
+export default {
+  plugins: tokenRules({
+    namespace: 'acme',
+    prefix: '--acme-',
+    tokens: fileURLToPath(import.meta.resolve('@acme/ui/styles.css')),
+    source: '--acme-base-', // raw values, not to be used directly
+    // What may not be written as a value, and what to use instead. A kind you leave out is not checked
+    use: { color: '--acme-*', space: '--acme-space-*', radius: '--acme-radius-*' },
+  }),
+  rules: {
+    'acme/token-values': true,
+    'acme/known-tokens': true,
+    'acme/modules-only': true, // CSS Modules only, no :global
+    'acme/both-directions': true, // no left and right, for languages written from right to left
+  },
+};
+```
+
+The kinds of `use`: `color`, `fontSize`, `font`, `fontWeight`, `fontFamily`, `space`, `radius`, `shadow`, `layer`, `motion`.
+
+### markdown-links
+
+In `.markdownlint-cli2.jsonc` (or `.mjs`). `folder_urls_in` is for pages that are served as a site, where `../page/` is
+an address and not a folder.
+
+```json
+{
+  "customRules": ["@aozame/dev-tools/markdown-links"],
+  "config": { "relative-links": { "folder_urls_in": [".mdx"] } }
+}
+```
+
+### move
+
+`dev-tools move <from> <to>`, with `--dry` to only count and `--map <file.json>` for many. It moves with git and rewrites
+imports, links and written paths. Globs and paths put together in code are not rewritten, so run your checks afterwards.
+
+```ts
+move: {
+  aliases: { '#internal/': 'src/' }, // "#internal/*": "./src/*" in package.json
+  except: ['vendor/**'],
+},
+```
+
+### retry
+
+`dev-tools retry <seconds> <tries> <command>`. At the time limit it stops everything the command has started, also what
+runs under `sudo`. For steps of CI that fetch from elsewhere.
 
 ## Not shared
 

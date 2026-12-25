@@ -3,56 +3,17 @@
  * 設定が読めなくても、黙って既定のまま通る道具がある（Stylelint の report*、oxfmt の JSON の extends など）。
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, readdir, rename, rm, symlink } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
 
-const REPO = resolve(import.meta.dir, '..');
+import { type App, appWith } from './app';
+
 const IN_MODULES = 'node_modules/@aozame/dev-tools';
-let app = '';
-
-/** 試すプロジェクトでコマンドを動かし、終了コードと、色を外した出力を返す */
-async function run(...command: string[]): Promise<{ code: number; out: string }> {
-  const child = Bun.spawn(command, { cwd: app, stdout: 'pipe', stderr: 'pipe' });
-  const [out, err, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  return { code, out: Bun.stripANSI(out + err) };
-}
-const write = (path: string, text: string): Promise<number> => Bun.write(join(app, path), text);
-
-/** rust-toolchain.toml の版を入れる。もうあれば一瞬で終わる */
-async function installRust(): Promise<void> {
-  await Bun.write(join(app, 'rust-toolchain.toml'), Bun.file(join(REPO, 'rust-toolchain.toml')));
-  expect(await run('rustup', 'toolchain', 'install')).toMatchObject({ code: 0 });
-}
-
+let app: App;
 beforeAll(async () => {
-  app = await mkdtemp(join(tmpdir(), 'dev-tools-'));
-  const modules = join(app, 'node_modules');
-  await mkdir(join(modules, '@aozame'), { recursive: true });
-  const installed = await readdir(join(REPO, 'node_modules'));
-  await Promise.all(
-    installed
-      .filter((name) => name !== '@aozame')
-      .map((name) => symlink(join(REPO, 'node_modules', name), join(modules, name))),
-  );
-  // files に書き忘れたものは、ここで無くなる
-  await Bun.$`bun pm pack --destination ${app} --quiet`
-    .cwd(join(REPO, 'packages/dev-tools'))
-    .quiet();
-  const packed = await readdir(app);
-  await Bun.$`tar -xzf ${packed.filter((name) => name.endsWith('.tgz'))}`.cwd(app).quiet();
-  await rename(join(app, 'package'), join(app, IN_MODULES));
-  await write(
-    'package.json',
-    '{ "name": "app", "version": "1.0.0", "type": "module", "devDependencies": { "knip": "^6.0.0" } }',
-  );
-  await run('git', 'init', '--quiet');
+  app = await appWith('dev-tools');
 });
-afterAll(() => rm(app, { recursive: true, force: true }));
+afterAll(() => app.remove());
+const run: App['run'] = (...command) => app.run(...command);
+const write: App['write'] = (path, text) => app.write(path, text);
 
 test('oxlint', async () => {
   await write('.oxlintrc.json', `{ "extends": ["./${IN_MODULES}/oxlint.json"] }`);
@@ -157,7 +118,7 @@ test('oxfmt', async () => {
   );
   await write('src/b.ts', 'export const b = "二重引用符";\n');
   await run('bun', 'fmt', '--no-script', 'src/b.ts');
-  expect(await Bun.file(join(app, 'src/b.ts')).text()).toBe("export const b = '二重引用符';\n");
+  expect(await app.file('src/b.ts').text()).toBe("export const b = '二重引用符';\n");
 });
 
 test('TypeScript。設定のファイルも、使う側の型の検査を通る', async () => {
@@ -243,11 +204,11 @@ test('lefthook', async () => {
   expect(out).toContain('mise run secrets:staged');
   expect(out).toContain('mise run check:push');
   const rc = /^rc: (?<path>.+)$/mu.exec(out)?.groups?.['path'] ?? '';
-  expect(await Bun.file(join(app, rc)).exists()).toBe(true);
+  expect(await app.file(rc).exists()).toBe(true);
 });
 
 test('rustfmt。edition は 2024 として読む', async () => {
-  await installRust();
+  await app.installRust();
   const check = (): Promise<{ code: number; out: string }> =>
     run('rustfmt', '--check', '--config-path', `${IN_MODULES}/rustfmt.toml`, 'a.rs');
   // 2015 では async のブロックが、2021 までは let の続く if が読めない
@@ -263,7 +224,7 @@ test('rustfmt。edition は 2024 として読む', async () => {
 }, 180_000);
 
 test('clippy。RUSTFLAGS があっても、足した決まりが全部効く', async () => {
-  await installRust();
+  await app.installRust();
   await write('crate/Cargo.toml', '[package]\nname = "a"\nversion = "0.0.0"\nedition = "2024"\n');
   // README.md に書いた呼び方
   const lint = (): Promise<{ code: number; out: string }> =>

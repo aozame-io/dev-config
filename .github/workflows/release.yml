@@ -64,10 +64,37 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bun scripts/release.ts plan
 
-  publish:
-    name: npm に公開
+  # dist/ は git に無いので、ここで作る。依存のコードが動くので、公開できる権限（id-token）を持つジョブとは分ける
+  build:
+    name: dist/ を作る
     needs: version
     if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - name: mise（ツールと依存関係）
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          version: 2026.12.13
+          cache: false
+      - run: mise run build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: packages/dev-tools/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: npm に公開
+    needs: [version, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment:
@@ -78,22 +105,23 @@ jobs:
       # Trusted Publishing と provenance（来歴の証明）に使う OIDC トークン
       id-token: write
     steps:
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-          persist-credentials: false
+      - *checkout
       - *mise
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: packages/dev-tools/dist
       - run: bun scripts/release.ts publish
 
   release:
     name: タグと GitHub のリリース
     needs: [version, publish]
-    # 手で起動し直したときは、公開が済んでいて（publish が飛ばされて）いても、足りないタグとリリースを作る
+    # 手で起動し直したときは、公開が済んでいて publish が飛ばされていても、足りないタグとリリースを作る（build が落ちて飛ばされたときは作らない）
     if: >-
       !cancelled() && needs.version.result == 'success'
       && (needs.publish.result == 'success'
-        || (needs.publish.result == 'skipped' && github.event_name == 'workflow_dispatch'))
+        || (needs.publish.result == 'skipped' && needs.version.outputs.publish == 'false'
+          && github.event_name == 'workflow_dispatch'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

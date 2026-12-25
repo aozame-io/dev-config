@@ -4,5 +4,12 @@
   // extends では引き継がれないので、ここに書く
   "options": { "reportUnusedDisableDirectives": "error" },
   "extends": ["./packages/dev-tools/oxlint.json"],
-  "ignorePatterns": ["**/node_modules"]
+  "ignorePatterns": ["**/node_modules", "**/dist", "coverage"],
+  "overrides": [
+    {
+      // コマンドは、結果を標準出力に書く
+      "files": ["packages/dev-tools/src/**"],
+      "rules": { "no-console": "off" }
+    }
+  ]
 }
