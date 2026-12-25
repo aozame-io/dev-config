@@ -1,2 +1,2 @@
 [extend]
-path = "node_modules/@aozame/dev-config/gitleaks.toml"
+path = "node_modules/@aozame/dev-tools/gitleaks.toml"

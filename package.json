@@ -1,10 +1,10 @@
 {
-  "name": "dev-config-repo",
+  "name": "dev-tools-repo",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "license": "MIT",
-  "//name": "npm に出すのは packages/dev-config。ルートは出さない",
+  "//name": "npm に出すのは packages/dev-tools。ルートは出さない",
   "workspaces": [
     "packages/*"
   ],
@@ -13,7 +13,7 @@
   },
   "packageManager": "bun@1.5.0",
   "devDependencies": {
-    "@aozame/dev-config": "workspace:*",
+    "@aozame/dev-tools": "workspace:*",
     "@types/bun": "1.5.0",
     "knip": "6.57.0",
     "lefthook": "2.3.3",

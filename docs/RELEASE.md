@@ -9,7 +9,7 @@
 
 ## 毎回
 
-1. `packages/dev-config/package.json` の `version` を上げる PR を入れる
+1. `packages/dev-tools/package.json` の `version` を上げる PR を入れる
 2. main の CI が通ったら、Actions → Release → Run workflow で **publish** にチェックを入れて起動する
 
 npm に出る前に落ちたら、直して起動し直す。npm には出たのにタグが無いときは、落ちたジョブだけを Actions の画面から動かし直す。
@@ -26,15 +26,15 @@ Trusted Publishing（トークンを置かない公開）は、npm にもうあ�
 
    ```sh
    d=$(mktemp -d)
-   echo '{"name":"@aozame/dev-config","version":"0.0.0-placeholder.0","license":"MIT","repository":"github:aozame-io/dev-config"}' > "$d/package.json"
+   echo '{"name":"@aozame/dev-tools","version":"0.0.0-placeholder.0","license":"MIT","repository":"github:aozame-io/dev-tools"}' > "$d/package.json"
    npx npm@latest publish "$d" --access public --tag latest
    ```
 
 2. GitHub Actions からの公開を登録する。**2 日以内に 1 回公開に成功しないと失効する**
 
    ```sh
-   npx npm@latest trust github @aozame/dev-config --file release.yml --repo aozame-io/dev-config --env npm --allow-publish
+   npx npm@latest trust github @aozame/dev-tools --file release.yml --repo aozame-io/dev-tools --env npm --allow-publish
    ```
 
 3. GitHub の Settings → Environments で `npm` を作り、**Required reviewers** に自分を入れ、**Deployment branches and tags** を `main` だけにする
-4. 最初の公開が済んだら、<https://www.npmjs.com/package/@aozame/dev-config/access> の Publishing access を **Require two-factor authentication and disallow tokens** にする
+4. 最初の公開が済んだら、<https://www.npmjs.com/package/@aozame/dev-tools/access> の Publishing access を **Require two-factor authentication and disallow tokens** にする

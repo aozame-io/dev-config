@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const REPO = resolve(import.meta.dir, '..');
-const IN_MODULES = 'node_modules/@aozame/dev-config';
+const IN_MODULES = 'node_modules/@aozame/dev-tools';
 let app = '';
 
 /** 試すプロジェクトでコマンドを動かし、終了コードと、色を外した出力を返す */
@@ -24,7 +24,7 @@ async function run(...command: string[]): Promise<{ code: number; out: string }>
 const write = (path: string, text: string): Promise<number> => Bun.write(join(app, path), text);
 
 beforeAll(async () => {
-  app = await mkdtemp(join(tmpdir(), 'dev-config-'));
+  app = await mkdtemp(join(tmpdir(), 'dev-tools-'));
   const modules = join(app, 'node_modules');
   await mkdir(join(modules, '@aozame'), { recursive: true });
   const installed = await readdir(join(REPO, 'node_modules'));
@@ -35,7 +35,7 @@ beforeAll(async () => {
   );
   // files に書き忘れたものは、ここで無くなる
   await Bun.$`bun pm pack --destination ${app} --quiet`
-    .cwd(join(REPO, 'packages/dev-config'))
+    .cwd(join(REPO, 'packages/dev-tools'))
     .quiet();
   const packed = await readdir(app);
   await Bun.$`tar -xzf ${packed.filter((name) => name.endsWith('.tgz'))}`.cwd(app).quiet();
@@ -135,7 +135,7 @@ describe('oxlint。ループの文は、理由を書いたときだけ通す', (
 test('oxfmt', async () => {
   await write(
     'oxfmt.config.ts',
-    "import shared from '@aozame/dev-config/oxfmt';\n\nexport default { ...shared };\n",
+    "import shared from '@aozame/dev-tools/oxfmt';\n\nexport default { ...shared };\n",
   );
   await write('src/b.ts', 'export const b = "二重引用符";\n');
   await run('bun', 'fmt', '--no-script', 'src/b.ts');
@@ -145,12 +145,12 @@ test('oxfmt', async () => {
 test('TypeScript。設定のファイルも、使う側の型の検査を通る', async () => {
   await write(
     'tsconfig.json',
-    '{ "extends": "@aozame/dev-config/tsconfig.json", "include": ["*.ts", "types"] }',
+    '{ "extends": "@aozame/dev-tools/tsconfig.json", "include": ["*.ts", "types"] }',
   );
   await write(
     'all.ts',
     ['oxfmt', 'stylelint', 'markdownlint', 'knip', 'syncpack']
-      .map((name) => `export { default as ${name} } from '@aozame/dev-config/${name}';\n`)
+      .map((name) => `export { default as ${name} } from '@aozame/dev-tools/${name}';\n`)
       .join(''),
   );
   expect(await run('bun', 'check', '--no-script', '-p', '.')).toMatchObject({ code: 0 });
@@ -163,7 +163,7 @@ test('TypeScript。設定のファイルも、使う側の型の検査を通る'
 test('Stylelint。訳の無い無効化も止める', async () => {
   await write(
     'stylelint.config.js',
-    "import shared from '@aozame/dev-config/stylelint';\n\nexport default { ...shared };\n",
+    "import shared from '@aozame/dev-tools/stylelint';\n\nexport default { ...shared };\n",
   );
   await write(
     'a.css',
@@ -177,7 +177,7 @@ test('Stylelint。訳の無い無効化も止める', async () => {
 test('markdownlint', async () => {
   await write(
     '.markdownlint-cli2.mjs',
-    "import config from '@aozame/dev-config/markdownlint';\n\nexport default { globs: ['*.md'], config };\n",
+    "import config from '@aozame/dev-tools/markdownlint';\n\nexport default { globs: ['*.md'], config };\n",
   );
   await write('a.md', '# 見出し\n\n<b>通る</b>\n\n### 段飛ばし\n');
   const { out } = await run('bunx', '--bun', 'markdownlint-cli2');
@@ -191,14 +191,14 @@ test('knip は `bun lint` を無いコマンドと言わない', async () => {
   expect(without.out).toContain('Unlisted binaries');
   await write(
     'knip.js',
-    "import shared from '@aozame/dev-config/knip';\n\nexport default { ...shared };\n",
+    "import shared from '@aozame/dev-tools/knip';\n\nexport default { ...shared };\n",
   );
   const { out } = await run('bunx', '--bun', 'knip', '--include', 'binaries');
   expect(out).not.toContain('Unlisted binaries');
 });
 
 test('syncpack', async () => {
-  await write('.syncpackrc.ts', "export { default } from '@aozame/dev-config/syncpack';\n");
+  await write('.syncpackrc.ts', "export { default } from '@aozame/dev-tools/syncpack';\n");
   const { code, out } = await run('bunx', 'syncpack', 'lint');
   expect(code).not.toBe(0);
   expect(out).toContain('^6.0.0 → 6.0.0');

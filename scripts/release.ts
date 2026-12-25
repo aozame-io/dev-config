@@ -7,7 +7,7 @@
  */
 import { appendFile } from 'node:fs/promises';
 
-import manifest from '../packages/dev-config/package.json';
+import manifest from '../packages/dev-tools/package.json';
 
 const { GITHUB_OUTPUT, GITHUB_REPOSITORY, GITHUB_SHA, GH_TOKEN, PUBLISH } = process.env;
 const { name, version } = manifest;
@@ -44,7 +44,7 @@ async function check(): Promise<void> {
 
 async function publish(): Promise<void> {
   // プレリリースは next などの名前で出す。何も付けないと npm が断る
-  await Bun.$`npm publish ./packages/dev-config --access public --tag ${prerelease ?? 'latest'}`;
+  await Bun.$`npm publish ./packages/dev-tools --access public --tag ${prerelease ?? 'latest'}`;
 }
 
 async function release(): Promise<void> {

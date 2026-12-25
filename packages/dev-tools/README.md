@@ -1,4 +1,4 @@
-# @aozame/dev-config
+# @aozame/dev-tools
 
 The settings shared by the repositories of [aozame-io](https://github.com/aozame-io): lint, format, types, CSS,
 Markdown, unused code, dependency versions, secrets and git hooks.
@@ -7,7 +7,7 @@ The package holds settings only. Install the tools yourself; they are optional p
 takes only the ones it uses.
 
 ```sh
-bun add --dev @aozame/dev-config
+bun add --dev @aozame/dev-tools
 ```
 
 ## Settings
@@ -20,7 +20,7 @@ Each file below holds what is particular to your repository, and takes the rest 
 
 ```json
 {
-  "extends": ["./node_modules/@aozame/dev-config/oxlint.json"],
+  "extends": ["./node_modules/@aozame/dev-tools/oxlint.json"],
   "ignorePatterns": ["dist"]
 }
 ```
@@ -43,7 +43,7 @@ instead of adding to them.
 `oxfmt.config.ts`. A JSON config cannot do this: `extends` in `.oxfmtrc.json` is ignored without a word.
 
 ```ts
-import shared from '@aozame/dev-config/oxfmt';
+import shared from '@aozame/dev-tools/oxfmt';
 
 export default { ...shared, ignorePatterns: ['dist'] };
 ```
@@ -54,7 +54,7 @@ export default { ...shared, ignorePatterns: ['dist'] };
 
 ```json
 {
-  "extends": "@aozame/dev-config/tsconfig.json",
+  "extends": "@aozame/dev-tools/tsconfig.json",
   "include": ["src", "tests", "*.ts"]
 }
 ```
@@ -65,7 +65,7 @@ export default { ...shared, ignorePatterns: ['dist'] };
 naming it in `extends`: Stylelint does not inherit the `report*` options and says nothing about it.
 
 ```ts
-import shared from '@aozame/dev-config/stylelint';
+import shared from '@aozame/dev-tools/stylelint';
 
 export default { ...shared, ignoreFiles: ['dist/**'] };
 ```
@@ -77,7 +77,7 @@ To add rules, write `rules: { ...shared.rules, … }`.
 `.markdownlint-cli2.mjs`.
 
 ```js
-import config from '@aozame/dev-config/markdownlint';
+import config from '@aozame/dev-tools/markdownlint';
 
 export default { globs: ['**/*.md'], gitignore: true, config };
 ```
@@ -87,7 +87,7 @@ export default { globs: ['**/*.md'], gitignore: true, config };
 `knip.ts`. Entries differ in every repository, so little is shared.
 
 ```ts
-import shared from '@aozame/dev-config/knip';
+import shared from '@aozame/dev-tools/knip';
 
 export default { ...shared, entry: ['src/index.ts'] };
 ```
@@ -97,7 +97,7 @@ export default { ...shared, entry: ['src/index.ts'] };
 `.syncpackrc.ts`.
 
 ```ts
-export { default } from '@aozame/dev-config/syncpack';
+export { default } from '@aozame/dev-tools/syncpack';
 ```
 
 ### gitleaks
@@ -107,7 +107,7 @@ file gitleaks stops with an error; it does not pass.
 
 ```toml
 [extend]
-path = "node_modules/@aozame/dev-config/gitleaks.toml"
+path = "node_modules/@aozame/dev-tools/gitleaks.toml"
 ```
 
 ### lefthook
@@ -117,7 +117,7 @@ path = "node_modules/@aozame/dev-config/gitleaks.toml"
 
 ```yaml
 extends:
-  - node_modules/@aozame/dev-config/lefthook.yml
+  - node_modules/@aozame/dev-tools/lefthook.yml
 ```
 
 ## Not shared
