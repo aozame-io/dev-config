@@ -23,6 +23,12 @@ async function run(...command: string[]): Promise<{ code: number; out: string }>
 }
 const write = (path: string, text: string): Promise<number> => Bun.write(join(app, path), text);
 
+/** rust-toolchain.toml の版を入れる。もうあれば一瞬で終わる */
+async function installRust(): Promise<void> {
+  await Bun.write(join(app, 'rust-toolchain.toml'), Bun.file(join(REPO, 'rust-toolchain.toml')));
+  expect(await run('rustup', 'toolchain', 'install')).toMatchObject({ code: 0 });
+}
+
 beforeAll(async () => {
   app = await mkdtemp(join(tmpdir(), 'dev-tools-'));
   const modules = join(app, 'node_modules');
@@ -150,3 +156,56 @@ test('lefthook', async () => {
   const rc = /^rc: (?<path>.+)$/mu.exec(out)?.groups?.['path'] ?? '';
   expect(await Bun.file(join(app, rc)).exists()).toBe(true);
 });
+
+test('rustfmt。edition は 2024 として読む', async () => {
+  await installRust();
+  const check = (): Promise<{ code: number; out: string }> =>
+    run('rustfmt', '--check', '--config-path', `${IN_MODULES}/rustfmt.toml`, 'a.rs');
+  // 2015 では async のブロックが、2021 までは let の続く if が読めない
+  await write(
+    'a.rs',
+    'fn main() {\n    let _ = async { 1 };\n    if let Some(a) = Some(1)\n        && a > 0\n    {}\n}\n',
+  );
+  expect(await check()).toEqual({ code: 0, out: '' });
+  await write('a.rs', 'fn main() {\n  let _ = 1;\n}\n');
+  const { code, out } = await check();
+  expect(code).toBe(1);
+  expect(out).toContain('Diff in');
+}, 180_000);
+
+test('clippy。RUSTFLAGS があっても、足した決まりが全部効く', async () => {
+  await installRust();
+  await write('crate/Cargo.toml', '[package]\nname = "a"\nversion = "0.0.0"\nedition = "2024"\n');
+  // README.md に書いた呼び方
+  const lint = (): Promise<{ code: number; out: string }> =>
+    run(
+      'sh',
+      '-c',
+      `RUSTFLAGS=-Copt-level=1 xargs cargo clippy --manifest-path crate/Cargo.toml --all-targets -- < ${IN_MODULES}/clippy.args`,
+    );
+  await write(
+    'crate/src/lib.rs',
+    '#[must_use]\npub fn whole(x: u64) -> u32 {\n    u32::try_from(x).unwrap_or(0)\n}\n',
+  );
+  expect(await lint()).toMatchObject({ code: 0 });
+  await write(
+    'crate/src/lib.rs',
+    `fn unused() {}
+#[must_use]
+pub fn cut(x: u64) -> u32 {
+    x as u32
+}
+#[allow(clippy::must_use_candidate)]
+pub fn first(x: &[u8]) -> u8 {
+    unsafe { *x.as_ptr() }
+}
+`,
+  );
+  const { code, out } = await lint();
+  expect(code).not.toBe(0);
+  expect(out).toContain('function `unused` is never used');
+  expect(out).toContain('casting `u64` to `u32` may truncate the value');
+  expect(out).toContain('unsafe block missing a safety comment');
+  expect(out).toContain('#[allow] attribute found');
+  expect(out).toContain('`allow` attribute without specifying a reason');
+}, 180_000);
