@@ -3,9 +3,9 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "dev-config-repo",
+      "name": "dev-tools-repo",
       "devDependencies": {
-        "@aozame/dev-config": "workspace:*",
+        "@aozame/dev-tools": "workspace:*",
         "@types/bun": "1.5.0",
         "knip": "6.57.0",
         "lefthook": "2.3.3",
@@ -17,8 +17,8 @@
         "typescript": "7.1.2",
       },
     },
-    "packages/dev-config": {
-      "name": "@aozame/dev-config",
+    "packages/dev-tools": {
+      "name": "@aozame/dev-tools",
       "version": "0.1.0",
       "devDependencies": {
         "stylelint": "18.2.0",
@@ -50,7 +50,7 @@
     "katex": "0.18.2",
   },
   "packages": {
-    "@aozame/dev-config": ["@aozame/dev-config@workspace:packages/dev-config"],
+    "@aozame/dev-tools": ["@aozame/dev-tools@workspace:packages/dev-tools"],
 
     "@csstools/css-calc": ["@csstools/css-calc@3.4.4", "", { "peerDependencies": { "@csstools/css-parser-algorithms": "^4.0.3", "@csstools/css-tokenizer": "^4.0.3" } }, "sha512-Jwo1Z8DUsZ8xVOLBdLMfhjJFvWD6pqaUTlBNQZ+qIB2i9g7yG8kd/UBJj2c9J9Twr+u87cjy9BjkmfvMbyOk3Q=="],
 

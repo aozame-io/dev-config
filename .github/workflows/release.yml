@@ -1,4 +1,4 @@
-# packages/dev-config/package.json の版を npm に公開し、タグと GitHub のリリースを作る。手で起動したときだけ動く（docs/RELEASE.md）。
+# packages/dev-tools/package.json の版を npm に公開し、タグと GitHub のリリースを作る。手で起動したときだけ動く（docs/RELEASE.md）。
 # **マージしただけでは何も公開されない。** 起動しても、publish にチェックを入れなければ練習だけで終わる。
 #
 # 認証は Trusted Publishing（OIDC）。npmjs.com の設定がこのファイル名（release.yml）と環境 npm を見る。
@@ -59,7 +59,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: npm
-      url: https://www.npmjs.com/package/@aozame/dev-config/v/${{ needs.rehearse.outputs.version }}
+      url: https://www.npmjs.com/package/@aozame/dev-tools/v/${{ needs.rehearse.outputs.version }}
     permissions:
       contents: read
       # Trusted Publishing と provenance（来歴の証明）に使う OIDC トークン

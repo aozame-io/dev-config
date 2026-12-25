@@ -1,4 +1,4 @@
-import shared from '@aozame/dev-config/knip';
+import shared from '@aozame/dev-tools/knip';
 import type { KnipConfig } from 'knip';
 
 export default {
@@ -9,6 +9,6 @@ export default {
       entry: ['oxfmt.config.ts', 'scripts/*.ts', 'tests/*.test.ts'],
       project: ['*.ts', 'scripts/**', 'tests/**'],
     },
-    'packages/dev-config': {},
+    'packages/dev-tools': {},
   },
 } satisfies KnipConfig;
