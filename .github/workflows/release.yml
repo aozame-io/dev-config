@@ -1,17 +1,19 @@
-# packages/dev-config/package.json の版を npm に公開し、タグと GitHub のリリースを作る。手で起動したときだけ動く（docs/RELEASE.md）。
-# **マージしただけでは何も公開されない。** 起動しても、publish にチェックを入れなければ練習だけで終わる。
+# 版を上げて main に入れ、その commit の CI が通ったら、npm に公開して、タグと GitHub のリリースを作る（docs/RELEASE.md）。
+# 版の元は packages/dev-config/package.json の version。版が変わっていなければ何も公開しない。中身は scripts/release.ts。
+#
+# main への push の CI（ci.yml）が終わったら動く（workflow_run）。公開するのは CI が通った commit そのもので、
+# その後に main へ入った commit ではない。落ちたときは Actions の画面から手で起動し直せる（足りない分だけを行う）。
 #
 # 認証は Trusted Publishing（OIDC）。npmjs.com の設定がこのファイル名（release.yml）と環境 npm を見る。
 # npm が GitHub ホストのランナーにしか対応していないので、runs-on は変えない。
 name: Release
 
 on:
+  workflow_run: # zizmor: ignore[dangerous-triggers] main への push の CI だけを対象にし、PR（フォーク含む）の CI では動かない（version の if）
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      publish:
-        description: npm に公開する（外すと、確かめて固めるところまでの練習）
-        type: boolean
-        default: false
 
 permissions: {}
 
@@ -21,57 +23,77 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  rehearse:
-    name: 確かめて、固める
-    if: github.ref == 'refs/heads/main'
+  version:
+    name: 版を確かめる（npm にまだ無いか）
+    # main への push の CI が通ったときだけ。手で起動したときは、CI が通ったかを release.ts が見る
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+      || (github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.event == 'push'
+        && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     permissions:
       contents: read
       # この commit の CI が通ったかを見る
       actions: read
     outputs:
-      version: ${{ steps.check.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+      version: ${{ steps.plan.outputs.version }}
+    env:
+      # 公開する commit。workflow_run の GITHUB_SHA は main の先頭で、CI が通った commit とは別のことがある
+      RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.RELEASE_SHA }}
           persist-credentials: false
       - &mise
-        name: mise（ツールと依存関係）
+        name: mise（bun と node だけ。依存は入れない）
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        env:
+          # mise.toml の postinstall（bun install など）を飛ばす。scripts/release.ts は依存を使わない
+          SKIP_DEPS: '1'
         with:
           version: 2026.12.13
+          install_args: bun node
           # 公開の流れではキャッシュを読まない（ほかのジョブが書いたキャッシュを信じない）
           cache: false
-      - id: check
+      - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          PUBLISH: ${{ inputs.publish }}
-        run: bun scripts/release.ts check
-      - run: mise run test
+        run: bun scripts/release.ts plan
 
   publish:
     name: npm に公開
-    needs: rehearse
-    if: inputs.publish
+    needs: version
+    if: needs.version.outputs.publish == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment:
       name: npm
-      url: https://www.npmjs.com/package/@aozame/dev-config/v/${{ needs.rehearse.outputs.version }}
+      url: https://www.npmjs.com/package/@aozame/dev-config/v/${{ needs.version.outputs.version }}
     permissions:
       contents: read
       # Trusted Publishing と provenance（来歴の証明）に使う OIDC トークン
       id-token: write
     steps:
-      - *checkout
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
       - *mise
       - run: bun scripts/release.ts publish
 
   release:
     name: タグと GitHub のリリース
-    needs: [rehearse, publish]
+    needs: [version, publish]
+    # 手で起動し直したときは、公開が済んでいて（publish が飛ばされて）いても、足りないタグとリリースを作る
+    if: >-
+      !cancelled() && needs.version.result == 'success'
+      && (needs.publish.result == 'success'
+        || (needs.publish.result == 'skipped' && github.event_name == 'workflow_dispatch'))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -81,4 +103,5 @@ jobs:
       - *mise
       - env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: bun scripts/release.ts release
