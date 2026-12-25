@@ -99,6 +99,18 @@ describe('oxlint。ループの文は、理由を書いたときだけ通す', (
     expect(await lint(`${comment}\n${loop}`)).toEqual([NAME]);
   });
 
+  // README.md に書いた形。await の違反は await の行に出るので、ループの前のコメントでは外れない
+  test('ループの中の await は、await の前にも理由が要る', async () => {
+    const code = (inner: string): string =>
+      `// oxlint-disable-next-line no-restricted-syntax, no-await-in-loop -- 理由\nfor (const x of [1]) {\n${inner}  await f(x);\n}`;
+    await lint(code(''));
+    const without = await run('bun', 'lint', '--no-script', 'loop');
+    expect(without.out).toContain('eslint(no-await-in-loop)');
+    await lint(code('  // oxlint-disable-next-line no-await-in-loop -- 理由\n'));
+    const { out } = await run('bun', 'lint', '--no-script', 'loop');
+    expect(out).not.toContain('eslint(no-await-in-loop)');
+  });
+
   test.each([
     ['ほかのルールの無効化', '// oxlint-disable-next-line no-console'],
     ['ルール名に触れただけの説明', '// no-restricted-syntax を外すときは理由を書く'],
