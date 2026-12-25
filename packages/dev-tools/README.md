@@ -55,6 +55,15 @@ The two rules behind the ban on loops are
 `no-restricted-syntax` and `bun/no-restricted-text`; setting either in your repository replaces the shared options
 instead of adding to them.
 
+Relative imports are written without an extension, because Bun resolves them. Code that Node runs as it is needs the
+extension; turn that rule off for its folder only:
+
+```json
+{
+  "overrides": [{ "files": ["packages/cli/**"], "rules": { "no-restricted-imports": "off" } }]
+}
+```
+
 ### oxfmt (`bun fmt`)
 
 `oxfmt.config.ts`. A JSON config cannot do this: `extends` in `.oxfmtrc.json` is ignored without a word.

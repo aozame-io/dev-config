@@ -555,8 +555,9 @@
     // preferInline を立てると、同じモジュールへの値 import と型 import を
     // `import { value, type Thing }` の 1 文にまとめてくれる。
     "import/no-duplicates": ["error", { "preferInline": true }],
-    // 重複・無効な export を禁止（同名の二重 export などモジュール定義の壊れを検出する）
-    "import/export": "error",
+    // 名前の重なる export を見るルールは切る。npm のパッケージへの `export *` を「export が無い」と間違えて止める。
+    // 重なりは TypeScript が見つける（TS2308・TS2451）
+    "import/export": "off",
     // モジュールが自分自身を import するのを禁止（自己循環・典型的な記述ミスを防ぐ）
     "import/no-self-import": "error",
     // `export let` / `export var` を禁止（外部から書き換え可能な可変バインディングの漏れを防ぐ）
