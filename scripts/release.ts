@@ -25,11 +25,12 @@ function github(path: string, body?: object): Promise<Response> {
 
 /**
  * npm のレジストリを読む。無ければ undefined。
- * パッケージ全体（/<名前>）は、名前を作った直後しばらく 404 を返すことがあるので読まない
+ * パッケージ全体（/<名前>）は、名前を作った直後しばらく 404 を返すことがあるので読まない。
+ * 無い名前の dist-tags は 401 になる
  */
 async function npm(path: string): Promise<unknown> {
   const response = await fetch(`https://registry.npmjs.org/${path}`);
-  if (response.status === 404) return undefined;
+  if (response.status === 404 || response.status === 401) return undefined;
   if (!response.ok) throw new Error(`npm が ${String(response.status)} を返した`);
   return response.json();
 }
