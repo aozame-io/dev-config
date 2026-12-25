@@ -25,6 +25,19 @@ Each file below holds what is particular to your repository, and takes the rest 
 }
 ```
 
+Loop statements (`for`, `for…of`, `for…in`, `while`, `do…while`) are errors; write `map`, `filter`, `find` and the
+like. Where a loop is needed, for speed or to stop early, say why after `--`. A comment without a reason is an error
+too.
+
+```ts
+// oxlint-disable-next-line no-restricted-syntax -- runs on every frame, and map would allocate an array each time
+for (const point of points) draw(point);
+```
+
+An `await` in the loop needs `no-await-in-loop` in the same comment. The two rules behind this are
+`no-restricted-syntax` and `bun/no-restricted-text`; setting either in your repository replaces the shared options
+instead of adding to them.
+
 ### oxfmt (`bun fmt`)
 
 `oxfmt.config.ts`. A JSON config cannot do this: `extends` in `.oxfmtrc.json` is ignored without a word.

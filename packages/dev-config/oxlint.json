@@ -237,11 +237,36 @@
       "error",
       { "considerDefaultExhaustiveForUnions": false, "requireDefaultForNonUnion": true }
     ],
+    // ループの文（for / for…of / for…in / while / do…while）を禁止し、map・filter・find などに統一（何を作る処理かを名前で示す）。
+    // 速さや途中で抜けるためなどで要る所は、`// oxlint-disable-next-line no-restricted-syntax -- 理由` と書けば使える
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": ":is(ForStatement, ForOfStatement, ForInStatement, WhileStatement, DoWhileStatement)",
+        "message": "ループの文は使わず、map・filter・find などで書く。要るときは直前の行に `// oxlint-disable-next-line no-restricted-syntax -- 理由` と書く"
+      }
+    ],
+    // 上の決まりを理由なしで外すコメントを禁止（ループが要る訳を、読む人に必ず残す）
+    "bun/no-restricted-text": [
+      "error",
+      {
+        "patterns": [
+          {
+            "pattern": "^(?://|/\\*)\\s*(?:eslint|oxlint)-disable(?:-next-line|-line)?\\s(?:(?!\\s--).)*\\bno-restricted-syntax\\b(?!.*?\\s--+\\s+(?!\\*/)\\S)",
+            "flags": "su",
+            "message": "no-restricted-syntax を外すコメントには、`-- ` に続けて理由を書く",
+            "in": ["comments"]
+          }
+        ]
+      }
+    ],
+    // ルール名の無い `oxlint-disable` を禁止（全部のルールが外れ、上の理由の検査まで素通りする）
+    "unicorn/no-abusive-eslint-disable": "error",
     // ラベルと `label: break` を禁止。多重ループを抜ける仕掛けは入れず、関数に切り出す。
     "no-labels": "error",
     // ラベルと同じ名前の変数を禁止（上と同じくラベルを使わないことの固定）
     "no-label-var": "error",
-    // `__iterator__` を禁止（廃れた SpiderMonkey 拡張。for-of と Symbol.iterator に寄せる）
+    // `__iterator__` を禁止（廃れた SpiderMonkey 拡張。Symbol.iterator に寄せる）
     "no-iterator": "error",
     // `for...in` は `hasOwnProperty` で守る
     "guard-for-in": "error",
@@ -840,8 +865,8 @@
     "typescript/method-signature-style": ["error", "property"],
     // 呼び出しだけの型 `{ (): void }` を禁止し `() => void` に統一
     "typescript/prefer-function-type": "error",
-    // 添字だけ使う `for (let i…)` を禁止し `for…of` に統一
-    "typescript/prefer-for-of": "error",
+    // `for…of` を勧めるルールは切る。ループの文はどれも no-restricted-syntax で止めるので、勧める書き方が食い違う
+    "typescript/prefer-for-of": "off",
     // 古い `// tslint:disable` を禁止
     "typescript/ban-tslint-comment": "error",
     // 戻り値と型引数以外の `void` を禁止（`undefined` と書く）

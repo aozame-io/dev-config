@@ -55,6 +55,44 @@ test('oxlint', async () => {
   expect(out).toContain('no-useless-return');
 });
 
+test('oxlint。ループの文は、理由を書いたときだけ通す', async () => {
+  const disable = '// oxlint-disable-next-line no-restricted-syntax';
+  const loop = 'for (const x of [1]) f(x);';
+  const lint = async (...lines: string[]): Promise<string> => {
+    await write(
+      'loop/a.ts',
+      ['declare const f: (x: unknown) => boolean;', ...lines, ''].join('\n'),
+    );
+    const { out } = await run('bun', 'lint', '--no-script', 'loop');
+    return out;
+  };
+  const loops = await lint(
+    'for (let i = 0; i < 3; i += 1) f(i);',
+    loop,
+    'for (const key in { a: 1 }) f(key);',
+    'while (f(1)) f(2);',
+    'do f(1); while (f(2));',
+  );
+  expect(loops.match(/ループの文は使わず/gu)).toHaveLength(5);
+
+  const reasoned = await lint(
+    `${disable} -- 毎フレーム通る`,
+    loop,
+    '// oxlint-disable-next-line no-await-in-loop, no-restricted-syntax -- 順番に待つ',
+    'for (const x of [1]) await Promise.resolve(x);',
+    `${loop} // eslint-disable-line no-restricted-syntax -- 途中で抜ける`,
+  );
+  expect(reasoned).not.toContain('no-restricted');
+
+  const noReason = await lint(
+    ...[disable, `${disable} --`, '/* oxlint-disable-next-line no-restricted-syntax -- */'].flatMap(
+      (comment) => [comment, loop],
+    ),
+  );
+  expect(noReason.match(/続けて理由を書く/gu)).toHaveLength(3);
+  expect(await lint('// oxlint-disable-next-line', loop)).toContain('no-abusive-eslint-disable');
+});
+
 test('oxfmt', async () => {
   await write(
     'oxfmt.config.ts',

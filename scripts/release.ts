@@ -36,7 +36,9 @@ async function check(): Promise<void> {
   if (passed === 0) reasons.push('この commit の CI がまだ通っていない');
 
   if (GITHUB_OUTPUT !== undefined) await appendFile(GITHUB_OUTPUT, `version=${version}\n`);
-  for (const reason of reasons) console.warn(`::warning::公開できない理由: ${reason}`);
+  reasons.forEach((reason) => {
+    console.warn(`::warning::公開できない理由: ${reason}`);
+  });
   if (reasons.length > 0 && PUBLISH === 'true') process.exitCode = 1;
 }
 
