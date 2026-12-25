@@ -41,6 +41,9 @@ async function check(): Promise<void> {
 }
 
 async function publish(): Promise<void> {
+  // dist/ が無くても npm は断らず、コマンドの抜けたものが出てしまう
+  if (!(await Bun.file('packages/dev-tools/dist/cli.js').exists()))
+    throw new Error('dist/ が無い。先に mise run build');
   // プレリリースは next などの名前で出す。何も付けないと npm が断る
   await Bun.$`npm publish ./packages/dev-tools --access public --tag ${prerelease ?? 'latest'}`;
 }

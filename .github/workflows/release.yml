@@ -67,6 +67,8 @@ jobs:
     steps:
       - *checkout
       - *mise
+      # dist/ は git に無いので、ここで作る
+      - run: mise run build
       - run: bun scripts/release.ts publish
 
   release:
