@@ -1,15 +1,15 @@
 {
-  "name": "@aozame/dev-config",
+  "name": "@aozame/dev-tools",
   "version": "0.1.0",
   "description": "The settings shared by the repositories of aozame-io, for oxlint, oxfmt, Bun, TypeScript, Stylelint, markdownlint, knip, syncpack, gitleaks, lefthook, rustfmt and clippy.",
   "type": "module",
   "license": "MIT",
-  "homepage": "https://github.com/aozame-io/dev-config#readme",
-  "bugs": "https://github.com/aozame-io/dev-config/issues",
+  "homepage": "https://github.com/aozame-io/dev-tools#readme",
+  "bugs": "https://github.com/aozame-io/dev-tools/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/aozame-io/dev-config.git",
-    "directory": "packages/dev-config"
+    "url": "git+https://github.com/aozame-io/dev-tools.git",
+    "directory": "packages/dev-tools"
   },
   "exports": {
     "./oxlint.json": "./oxlint.json",

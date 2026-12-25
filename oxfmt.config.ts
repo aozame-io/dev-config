@@ -1,3 +1,3 @@
-import shared from '@aozame/dev-config/oxfmt';
+import shared from '@aozame/dev-tools/oxfmt';
 
 export default { ...shared, ignorePatterns: ['**/node_modules'] };

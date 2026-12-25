@@ -1,1 +1,1 @@
-export { default } from '@aozame/dev-config/syncpack';
+export { default } from '@aozame/dev-tools/syncpack';

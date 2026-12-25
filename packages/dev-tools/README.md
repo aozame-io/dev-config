@@ -1,4 +1,4 @@
-# @aozame/dev-config
+# @aozame/dev-tools
 
 The settings shared by the repositories of [aozame-io](https://github.com/aozame-io): lint, format, types, CSS,
 Markdown, unused code, dependency versions, secrets, git hooks and Rust.
@@ -7,7 +7,7 @@ The package holds settings only. Install the tools yourself; they are optional p
 takes only the ones it uses.
 
 ```sh
-bun add --dev @aozame/dev-config
+bun add --dev @aozame/dev-tools
 ```
 
 ## Settings
@@ -20,7 +20,7 @@ Each file below holds what is particular to your repository, and takes the rest 
 
 ```json
 {
-  "extends": ["./node_modules/@aozame/dev-config/oxlint.json"],
+  "extends": ["./node_modules/@aozame/dev-tools/oxlint.json"],
   "ignorePatterns": ["dist"]
 }
 ```
@@ -30,7 +30,7 @@ Each file below holds what is particular to your repository, and takes the rest 
 `oxfmt.config.ts`. A JSON config cannot do this: `extends` in `.oxfmtrc.json` is ignored without a word.
 
 ```ts
-import shared from '@aozame/dev-config/oxfmt';
+import shared from '@aozame/dev-tools/oxfmt';
 
 export default { ...shared, ignorePatterns: ['dist'] };
 ```
@@ -41,7 +41,7 @@ export default { ...shared, ignorePatterns: ['dist'] };
 
 ```json
 {
-  "extends": "@aozame/dev-config/tsconfig.json",
+  "extends": "@aozame/dev-tools/tsconfig.json",
   "include": ["src", "tests", "*.ts"]
 }
 ```
@@ -52,7 +52,7 @@ export default { ...shared, ignorePatterns: ['dist'] };
 naming it in `extends`: Stylelint does not inherit the `report*` options and says nothing about it.
 
 ```ts
-import shared from '@aozame/dev-config/stylelint';
+import shared from '@aozame/dev-tools/stylelint';
 
 export default { ...shared, ignoreFiles: ['dist/**'] };
 ```
@@ -64,7 +64,7 @@ To add rules, write `rules: { ...shared.rules, … }`.
 `.markdownlint-cli2.mjs`.
 
 ```js
-import config from '@aozame/dev-config/markdownlint';
+import config from '@aozame/dev-tools/markdownlint';
 
 export default { globs: ['**/*.md'], gitignore: true, config };
 ```
@@ -74,7 +74,7 @@ export default { globs: ['**/*.md'], gitignore: true, config };
 `knip.ts`. Entries differ in every repository, so little is shared.
 
 ```ts
-import shared from '@aozame/dev-config/knip';
+import shared from '@aozame/dev-tools/knip';
 
 export default { ...shared, entry: ['src/index.ts'] };
 ```
@@ -84,7 +84,7 @@ export default { ...shared, entry: ['src/index.ts'] };
 `.syncpackrc.ts`.
 
 ```ts
-export { default } from '@aozame/dev-config/syncpack';
+export { default } from '@aozame/dev-tools/syncpack';
 ```
 
 ### gitleaks
@@ -94,7 +94,7 @@ file gitleaks stops with an error; it does not pass.
 
 ```toml
 [extend]
-path = "node_modules/@aozame/dev-config/gitleaks.toml"
+path = "node_modules/@aozame/dev-tools/gitleaks.toml"
 ```
 
 ### lefthook
@@ -104,7 +104,7 @@ path = "node_modules/@aozame/dev-config/gitleaks.toml"
 
 ```yaml
 extends:
-  - node_modules/@aozame/dev-config/lefthook.yml
+  - node_modules/@aozame/dev-tools/lefthook.yml
 ```
 
 ### rustfmt
@@ -113,7 +113,7 @@ extends:
 Passing the files finds those that no `mod` leads to, which `cargo fmt` skips.
 
 ```sh
-rustfmt --check --config-path node_modules/@aozame/dev-config/rustfmt.toml $(git ls-files '*.rs')
+rustfmt --check --config-path node_modules/@aozame/dev-tools/rustfmt.toml $(git ls-files '*.rs')
 ```
 
 ### clippy
@@ -121,7 +121,7 @@ rustfmt --check --config-path node_modules/@aozame/dev-config/rustfmt.toml $(git
 `clippy.toml` cannot turn lints on or off, so they are given as arguments. Run it once for each Cargo workspace.
 
 ```sh
-xargs cargo clippy --workspace --all-targets --all-features --locked -- < node_modules/@aozame/dev-config/clippy.args
+xargs cargo clippy --workspace --all-targets --all-features --locked -- < node_modules/@aozame/dev-tools/clippy.args
 ```
 
 | Denied                                    | What it is for                                                          |
