@@ -61,6 +61,13 @@ test('css-modules', async () => {
   expect(await tool('css-modules')).toMatchObject({ code: 0 });
 });
 
+test('conventions は、設定に項目が無くても動く', async () => {
+  const { code, out } = await tool('conventions');
+  expect(code).toBe(1);
+  expect(out).toContain('✗ hooks: lefthook.yml');
+  expect(out).toContain('✗ license: LICENSE');
+});
+
 test('rust・retry・move は、設定に項目が無くても動く', async () => {
   expect(await tool('rust', 'lint')).toEqual({ code: 0, out: '' });
   expect(await tool('retry', '5', '1', 'bun', '--version')).toMatchObject({ code: 0 });
