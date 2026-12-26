@@ -1,7 +1,7 @@
 {
   "name": "@aozame/dev-tools",
-  "version": "0.1.4",
-  "description": "The settings, checks and tools shared by the repositories of aozame-io: for oxlint, oxfmt, Bun, TypeScript, Stylelint, markdownlint, knip, syncpack, gitleaks, lefthook, rustfmt and clippy, and for architecture, design tokens, links, CSS Modules, coverage, Rust and moving files.",
+  "version": "0.1.5",
+  "description": "The settings, checks and tools shared by the repositories of aozame-io: for oxlint, oxfmt, Bun, TypeScript, Stylelint, markdownlint, knip, syncpack, gitleaks, lefthook, rustfmt and clippy, and for conventions, architecture, design tokens, links, CSS Modules, coverage, Rust and moving files.",
   "type": "module",
   "license": "MIT",
   "homepage": "https://github.com/aozame-io/dev-tools#readme",

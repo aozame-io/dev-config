@@ -2,6 +2,7 @@
 /** `dev-tools <コマンド>`。設定は、動かした所の dev-tools.config.ts から読む */
 import { architecture } from './architecture/check';
 import { CONFIG_FILE, type DevToolsConfig, loadConfig } from './config';
+import { conventions } from './conventions/check';
 import { coverage } from './coverage';
 import { cssModules } from './cssModules';
 import { move } from './move/move';
@@ -10,6 +11,7 @@ import { rust } from './rust';
 
 const USAGE = `使い方: dev-tools <コマンド>
   architecture                         構成の決まり（import の向き・輪・層・置き場所・ファイルの数）
+  conventions [--latest]               aozame-io の共通の決まり（MIT・Bun・lefthook など。--latest は Bun が最新かも見る）
   coverage                             bun test --coverage の結果（ファイルごとの下限と、読まれていないファイル）
   css-modules                          CSS Modules のクラスの書き間違いと使い残し
   rust <fmt | fmt:check | lint | test>   Rust の整形・検査・試験（Rust が無ければ何もしない）
@@ -31,6 +33,10 @@ async function section<K extends keyof DevToolsConfig>(
 
 const COMMANDS: Record<string, () => Promise<number>> = {
   architecture: async () => architecture(root, await section('architecture')),
+  conventions: async () => {
+    const config = await loadConfig(root);
+    return conventions(root, args, config.conventions);
+  },
   coverage: async () => coverage(root, await section('coverage')),
   'css-modules': async () => cssModules(root, await section('cssModules')),
   rust: async () => {

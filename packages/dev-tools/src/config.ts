@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import type { Architecture } from './architecture/types';
+import type { Conventions } from './conventions/types';
 import type { Coverage } from './coverage';
 import type { CssModules } from './cssModules';
 import type { Move } from './move/move';
@@ -11,6 +12,8 @@ import type { Rust } from './rust';
 export type DevToolsConfig = {
   /** `dev-tools architecture` */
   architecture?: Architecture;
+  /** `dev-tools conventions`（無くても動く） */
+  conventions?: Conventions;
   /** `dev-tools coverage` */
   coverage?: Coverage;
   /** `dev-tools css-modules` */
@@ -36,6 +39,7 @@ const KEYS: Record<keyof DevToolsConfig, readonly string[]> = {
     'folders',
     'places',
   ],
+  conventions: ['except', 'ruleTests'],
   coverage: ['files', 'except', 'min', 'report'],
   cssModules: ['styles', 'code'],
   move: ['aliases', 'except'],

@@ -102,6 +102,11 @@ description = "構成の決まり（dev-tools.config.ts）。自分の dev-tools
 depends = ["setup"]
 run = "bun packages/dev-tools/src/cli.ts architecture"
 
+[tasks."lint:conventions"]
+description = "aozame-io の共通の決まり（MIT・Bun・lefthook・依存に入れないもの）。自分の dev-tools で見る"
+depends = ["setup"]
+run = "bun packages/dev-tools/src/cli.ts conventions"
+
 [tasks.test]
 description = "単体テスト（カバレッジつき。ファイルごとに 90% 未満なら落とす）と、npm に出す形に固めて別のプロジェクトで動かす試験"
 depends = ["setup", "build"]
@@ -138,6 +143,7 @@ depends = [
   "lint:unused",
   "lint:actions",
   "lint:arch",
+  "lint:conventions",
   "typecheck",
   "test",
 ]

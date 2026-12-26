@@ -24,6 +24,14 @@ export default {
       },
     ],
   },
+  conventions: {
+    ruleTests: [
+      {
+        files: [`${TOOLS}/{tokenRules,markdownLinks}.ts`],
+        tests: ['packages/dev-tools/tests/*.test.ts'],
+      },
+    ],
+  },
   coverage: {
     files: ['packages/dev-tools/src/**/*.ts'],
     // 別のプロセスで動くので数えられない。tests/tools.test.ts が、固めたものを動かして確かめる
