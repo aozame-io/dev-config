@@ -82,7 +82,7 @@ test('knip は `bun lint` を無いコマンドと言わない', async () => {
 
 test('syncpack', async () => {
   await write('.syncpackrc.ts', "export { default } from '@aozame/dev-tools/syncpack';\n");
-  const { code, out } = await run('bunx', 'syncpack', 'lint');
+  const { code, out } = await run('bunx', '--bun', 'syncpack', 'lint');
   expect(code).not.toBe(0);
   expect(out).toContain('^6.0.0 → 6.0.0');
 });

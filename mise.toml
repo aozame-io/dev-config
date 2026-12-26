@@ -12,13 +12,11 @@ experimental = true
 # 中身が変わり、手元と CI で違うものが動いていても気づけない。
 # bun は package.json の `packageManager` と必ず同じ版にする。
 bun = "1.5.0"
-# npm への公開と、設定ファイルを Node で読む道具（syncpack・markdownlint）のため
-node = "26.15.1"
 # コミットに鍵が混ざるのを止める（secrets* タスク）
 gitleaks = "8.30.1"
 # 依存の既知の脆弱性を調べる（audit タスク）
 osv-scanner = "2.8.0"
-# TOML の整形と検査（mise.toml・bunfig.toml など。Bun の fmt/lint は TOML を読まない）
+# TOML の検査（mise.toml・bunfig.toml など。整形は bun fmt がする。bun lint は TOML を読まない）
 tombi = "1.12.1"
 # シェルの検査と整形。スクリプトは Bun の TypeScript で書くので（CLAUDE.md）、残るのは bun より先に動く
 # .claude/hooks/session-start.sh と、lefthook の rc（packages/dev-tools/hook-env.sh）だけ。字下げなどは .editorconfig に従う
@@ -47,18 +45,13 @@ depends = ["setup"]
 run = [
   "bun fmt --no-script .",
   "bun lint --no-script --type-aware --fix",
-  "tombi format",
   "shfmt --write $(git ls-files '*.sh')",
 ]
 
 [tasks."fmt:check"]
 description = "整形が当たっているか確かめる"
 depends = ["setup"]
-run = [
-  "bun fmt --no-script --check .",
-  "tombi format --check",
-  "shfmt --diff $(git ls-files '*.sh')",
-]
+run = ["bun fmt --no-script --check .", "shfmt --diff $(git ls-files '*.sh')"]
 
 [tasks.lint]
 description = "bun lint（型情報つき）。警告も 1 件で落とす"
@@ -83,7 +76,7 @@ run = ["tombi lint", "shellcheck $(git ls-files '*.sh')"]
 [tasks."lint:deps"]
 description = "依存の版がすべて直指定か、bun.lock に同じパッケージの版が重なっていないか"
 depends = ["setup"]
-run = ["bunx syncpack lint", "bun dedupe --check"]
+run = ["bunx --bun syncpack lint", "bun dedupe --check"]
 
 [tasks."lint:unused"]
 description = "未使用のファイル・export・依存が無いか"
@@ -120,7 +113,7 @@ depends = ["setup"]
 dir = "packages/dev-tools"
 # bun.lock も版を持っているので書き直す（食い違うと CI の --frozen-lockfile が落とす）
 usage = 'arg "<how>" help="patch・minor・x.y.z など"'
-run = 'npm version --no-git-tag-version --ignore-scripts --no-workspaces-update "$usage_how" && bun install'
+run = 'bun pm version --no-git-tag-version --ignore-scripts "$usage_how" && bun install'
 
 [tasks.audit]
 description = "依存に既知の脆弱性が無いか（ネットワークが要る）"

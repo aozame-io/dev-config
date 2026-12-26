@@ -11,6 +11,10 @@ Install the tools that the settings are for yourself; they are optional peer dep
 the ones it uses. The settings need nothing else. The `dev-tools` commands need [Bun](https://bun.com) 1.5 or later, and
 their messages are in Japanese.
 
+Neither Node nor the `typescript` package is needed. `bun lint`, `bun fmt` and `bun check` are built into Bun, and
+`bun build --dts` writes declaration files. Run the tools that Bun has no equivalent for (Stylelint, markdownlint, knip,
+syncpack, lefthook) with `bunx --bun`, or they look for Node first.
+
 ```sh
 bun add --dev @aozame/dev-tools
 ```
@@ -65,6 +69,8 @@ extension; turn that rule off for its folder only:
 ```
 
 ### oxfmt (`bun fmt`)
+
+Formats TOML, YAML and Markdown too, not only code.
 
 `oxfmt.config.ts`. A JSON config cannot do this: `extends` in `.oxfmtrc.json` is ignored without a word.
 
