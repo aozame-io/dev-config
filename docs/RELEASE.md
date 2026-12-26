@@ -4,6 +4,8 @@
 
 版が変わっていない push では何も公開しない。CI が落ちた commit では動かない。
 
+公開のときだけ npm のコマンドを使う（`bun publish` は Trusted Publishing と来歴の証明に対応していない）。そのための Node は `scripts/release.ts` が一時的に借りるもので、手元には要らない。
+
 版は soroe などとそろえない。このパッケージだけの番号で上げる。
 
 - patch: 使う側の検査の結果が変わらない直し

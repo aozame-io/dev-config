@@ -123,16 +123,11 @@ export default {
     'x.css',
     '.a { gap: 3px; margin: var(--acme-nope); padding: var(--acme-space-s) }\n',
   );
-  // Node で動かしても、Bun で動かしても同じ
-  const results = await Promise.all(
-    ['--bun', '--no-install'].map((runtime) => app.run('bunx', runtime, 'stylelint', 'x.css')),
-  );
-  results.forEach(({ code, out }) => {
-    expect(code).toBe(2);
-    expect(out).toContain('--acme-space-* を使う');
-    expect(out).toContain('--acme-nope は無い');
-    expect(out).toContain('2 problems');
-  });
+  const { code, out } = await app.run('bunx', '--bun', 'stylelint', 'x.css');
+  expect(code).toBe(2);
+  expect(out).toContain('--acme-space-* を使う');
+  expect(out).toContain('--acme-nope は無い');
+  expect(out).toContain('2 problems');
 });
 
 test('markdown-links', async () => {
@@ -149,10 +144,12 @@ test('markdown-links', async () => {
 });
 
 test('型の宣言は、使う側の nodenext でも読める', async () => {
-  const flags =
-    '--ignoreConfig --noEmit --strict --module nodenext --types bun --skipLibCheck false';
+  await app.write(
+    'tsconfig.json',
+    '{ "compilerOptions": { "noEmit": true, "strict": true, "module": "nodenext", "types": ["bun"], "skipLibCheck": false } }',
+  );
   const check = (file: string): ReturnType<App['run']> =>
-    app.run('bunx', '--bun', 'tsc', ...flags.split(' '), file);
+    app.run('bun', 'check', '--no-script', file);
   await app.write(
     'types.ts',
     `import type { DevToolsConfig, Only } from '@aozame/dev-tools';
@@ -163,9 +160,7 @@ export const config: DevToolsConfig = { architecture: { code: [], only: [only] }
 export const used = [tokenRules, links];
 `,
   );
-  const own = ({ out }: { out: string }): string[] =>
-    out.split('\n').filter((line) => /^(?:types\.ts|node_modules\/@aozame)/u.test(line));
-  expect(own(await check('types.ts'))).toEqual([]);
+  expect(await check('types.ts')).toMatchObject({ code: 0 });
   await app.write(
     'wrong.ts',
     "import type { Only } from '@aozame/dev-tools';\nexport const a: Only = 1;\n",

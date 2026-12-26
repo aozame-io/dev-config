@@ -49,14 +49,14 @@ jobs:
           ref: ${{ env.RELEASE_SHA }}
           persist-credentials: false
       - &mise
-        name: mise（bun と node だけ。依存は入れない）
+        name: mise（bun だけ。依存は入れない）
         uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         env:
           # mise.toml の postinstall（bun install など）を飛ばす。scripts/release.ts は依存を使わない
           SKIP_DEPS: '1'
         with:
           version: 2026.12.13
-          install_args: bun node
+          install_args: bun
           # 公開の流れではキャッシュを読まない（ほかのジョブが書いたキャッシュを信じない）
           cache: false
       - id: plan
@@ -111,7 +111,10 @@ jobs:
         with:
           name: dist
           path: packages/dev-tools/dist
-      - run: bun scripts/release.ts publish
+      - env:
+          # npm を動かす Node を mise が入れるときも、postinstall（bun install）を飛ばす
+          SKIP_DEPS: '1'
+        run: bun scripts/release.ts publish
 
   release:
     name: タグと GitHub のリリース

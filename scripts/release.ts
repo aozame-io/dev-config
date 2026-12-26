@@ -65,7 +65,9 @@ async function publish(): Promise<void> {
   if (!(await Bun.file('packages/dev-tools/dist/cli.js').exists()))
     throw new Error('dist/ が無い。先に mise run build');
   // プレリリースは next などの名前で出す。何も付けないと npm が断る
-  await Bun.$`npm publish ./packages/dev-tools --access public --ignore-scripts --tag ${prerelease ?? 'latest'}`;
+  // bun publish は Trusted Publishing と来歴の証明（provenance）に対応していないので、ここだけ npm を使う。
+  // Node はリポジトリの道具に入れず（mise.toml）、このときだけ版を決めて借りる
+  await Bun.$`mise exec node@26.15.1 -- npm publish ./packages/dev-tools --access public --ignore-scripts --tag ${prerelease ?? 'latest'}`;
 }
 
 async function release(): Promise<void> {
